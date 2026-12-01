@@ -82,16 +82,7 @@ public sealed class ExpenseReportService(
         var counted = rows.Select(r => (Row: r, Cents: ReportBuilder.Amount(r, perspective, viewerId))).Where(x => x.Cents > 0).ToList();
         var inPeriod = counted.Where(x => period.Contains(x.Row.Date)).ToList();
 
-        var groupIds = groups.Keys.ToList();
-        var settlements = groupIds.Count == 0
-            ? []
-            : (await querySession.Query<SettlementReadModel>()
-                    .Where(s => s.HouseholdId == householdId && s.ExpenseGroupId != null && s.ExpenseGroupId.Value.IsOneOf(groupIds))
-                    .ToListAsync(ct))
-                .Select(s => new SettlementRow(
-                    DateOnly.FromDateTime(s.Date.UtcDateTime), s.PayerId, s.RecipientId, s.Cents, s.IsOffset,
-                    s.HouseholdSettlementId, s.HouseholdSettlementCents, s.IsHouseholdLead))
-                .ToList();
+        var settlements = await ReportQueries.SettlementsAsync(querySession, householdId, groups, ct);
 
         var flows = MoreInsights.Flows(rows, period);
         var memberIds = flows.Select(f => f.PayerId)
@@ -254,26 +245,12 @@ public sealed class ExpenseReportService(
         return new CommitmentsReport(perspective, monthlyFixed, months, planRows, recurringRows);
     }
 
-    private async Task<Dictionary<Guid, ExpenseGroupDocument>> ActiveGroupsAsync(Guid householdId, CancellationToken ct) =>
-        (await querySession.QueryAsync(new ExpenseGroupsForHousehold { HouseholdId = householdId }, ct)).ToDictionary(g => g.Id);
+    private Task<Dictionary<Guid, ExpenseGroupDocument>> ActiveGroupsAsync(Guid householdId, CancellationToken ct) =>
+        ReportQueries.ActiveGroupsAsync(querySession, householdId, ct);
 
-    // Expense dates are calendar dates stored at midnight UTC, so the UTC date is the expense's day.
-    private async Task<IReadOnlyList<ReportRow>> LoadRowsAsync(
-        Guid householdId, Dictionary<Guid, ExpenseGroupDocument> groups, DateOnly from, DateOnly to, CancellationToken ct)
-    {
-        if (groups.Count == 0) return [];
-        var groupIds = groups.Keys.ToList();
-        var fromAt = new DateTimeOffset(from, TimeOnly.MinValue, TimeSpan.Zero);
-        var toAt = new DateTimeOffset(to, TimeOnly.MinValue, TimeSpan.Zero);
-        var expenses = await querySession.Query<ExpenseReadModel>()
-            .Where(e => e.HouseholdId == householdId && !e.IsVoided && e.ExpenseGroupId.IsOneOf(groupIds)
-                && e.Date >= fromAt && e.Date < toAt)
-            .ToListAsync(ct);
-        return expenses.Select(e => new ReportRow(
-                e.Id, e.Description, DateOnly.FromDateTime(e.Date.UtcDateTime), e.TotalCents, e.FundingSources, e.Allocations,
-                e.ExpenseGroupId, e.CategoryId, CommitmentProjector.KindOf(e.RecurringExpenseId, e.InstallmentPlanId)))
-            .ToList();
-    }
+    private Task<IReadOnlyList<ReportRow>> LoadRowsAsync(
+        Guid householdId, Dictionary<Guid, ExpenseGroupDocument> groups, DateOnly from, DateOnly to, CancellationToken ct) =>
+        ReportQueries.RowsAsync(querySession, householdId, groups, from, to, ct);
 
     private async Task<Dictionary<Guid, ExpenseCategoryDto>> LoadCategoriesAsync(Guid householdId, CancellationToken ct) =>
         (await querySession.Query<ExpenseCategoryDocument>().Where(c => c.HouseholdId == householdId).ToListAsync(ct))

@@ -40,4 +40,7 @@ public static class ExpenseSummaryCacheKeys
 {
     public static string Group(Guid householdId, Guid groupId) => $"expenses:group-summary:{householdId}:{groupId}";
     public static string Household(Guid householdId) => $"expenses:summaries:{householdId}";
+
+    public static string Year(Guid householdId, int year, ReportPerspective perspective, Guid viewerId) =>
+        $"expenses:year:{householdId}:{year}:{perspective}:{viewerId}";
 }

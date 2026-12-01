@@ -36,6 +36,10 @@
 @await Html.PartialAsync("~/Pages/Expenses/_ReportControls.cshtml", Model)
 
 <div class="report-actions">
+    @if (Model.Period.Granularity == ReportGranularity.Year)
+    {
+        <a href="@Model.LinkTo("Year")" class="btn btn-sm btn-outline-secondary" id="year-review-link">✨ @L["Year.Link"]</a>
+    }
     <a href="@Url.Page("Reports", "Csv", new { householdId = Model.HouseholdId, g = ReportQuery.Key(Model.Period.Granularity), p = Model.Period.Key, v = ReportQuery.Key(Model.Perspective) })"
        class="btn btn-sm btn-outline-secondary" hx-boost="false" download>⬇ @L["Reports.ExportCsv"]</a>
 </div>

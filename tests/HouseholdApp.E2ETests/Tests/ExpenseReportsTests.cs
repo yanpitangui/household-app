@@ -149,4 +149,30 @@ public class ExpenseReportsTests(PlaywrightFixture pw)
             await page.ScreenshotAsync(new() { Path = Path.Combine(dir, "insights-members.png"), FullPage = true });
         }
     }
+
+    [Test]
+    public async Task Year_in_review_opens_from_the_year_report()
+    {
+        await using var ctx = await pw.NewAuthenticatedContextAsync();
+        var householdId = await pw.CreateHouseholdAsync(ctx, $"Rep HH {Guid.NewGuid().ToString("N")[..8]}");
+        await using var partnerCtx = await pw.AddPartnerAsync(ctx, householdId);
+        var page = await ctx.NewTrackedPageAsync();
+        var groupId = await page.CreateGroupAsync(pw.AppUrl, householdId, "Home");
+        await page.RecordEqualSplitAsync(pw.AppUrl, householdId, groupId, "Market", "120");
+        await page.RecordEqualSplitAsync(pw.AppUrl, householdId, groupId, "MARKET!", "30");
+
+        await page.GotoAsync($"{pw.AppUrl}/h/{householdId}/expenses/reports?g=year");
+        await page.RunAndWaitForNavigationAsync(() => page.ClickAsync("#year-review-link"));
+
+        await Assert.That(await page.Locator("#year-total").InnerTextAsync()).Contains("R$ 150.00");
+        await page.Locator(".report-chart svg").First.WaitForAsync();
+        await Assert.That(await page.Locator("#year-biggest").InnerTextAsync()).Contains("Market");
+        await Assert.That(await page.Locator("body").InnerTextAsync()).Contains("paid R$ 75.00 more");
+
+        if (Environment.GetEnvironmentVariable("E2E_SCREENSHOT_DIR") is { Length: > 0 } dir)
+        {
+            await page.WaitForTimeoutAsync(600);
+            await page.ScreenshotAsync(new() { Path = Path.Combine(dir, "year.png"), FullPage = true });
+        }
+    }
 }

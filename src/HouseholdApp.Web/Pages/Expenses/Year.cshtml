@@ -1,0 +1,152 @@
+@page "/h/{householdId:guid}/Expenses/Year"
+@model HouseholdApp.Web.Pages.Expenses.ExpenseYearModel
+@using System.Globalization
+@using HouseholdApp.Application.Modules.Expenses.Application.Reports
+@using HouseholdApp.Web.Shared.Localization
+@{
+    var r = Model.Review;
+    var culture = CultureInfo.CurrentCulture;
+    var locale = culture.Name;
+    ViewData["Title"] = L["Year.Title", r.Year];
+    string Share(long cents) => r.TotalCents == 0 ? "" : (cents / (decimal)r.TotalCents).ToString("P0", culture);
+    string CategoryLabel(Guid? id) => id is { } c && Model.Categories.TryGetValue(c, out var cat)
+        ? $"{cat.Icon} {L.CategoryName(cat)}" : L["Expenses.Category.None"].Value;
+}
+
+@section Scripts {
+    <script src="~/lib/echarts/echarts.min.js" asp-append-version="true"></script>
+    <script src="~/lib/echarts/langPT-br.js" asp-append-version="true"></script>
+    <script src="~/js/charts.js" asp-append-version="true"></script>
+}
+
+<div class="page-heading">
+    <span>✨ @L["Year.Title", r.Year]</span>
+    <a href="@Model.LinkTo("Reports", ReportGranularity.Year)" style="font-family:var(--font-body); font-size:13px; color:var(--text-muted); text-decoration:none; font-weight:500">← @L["Reports.Title"]</a>
+</div>
+
+<div class="report-controls">
+    <nav class="repeat-seg report-seg" aria-label="@L["Reports.Perspective"]">
+        @foreach (var (v, key) in new[] { (ReportPerspective.Household, "Reports.Household"), (ReportPerspective.Me, "Reports.Me") })
+        {
+            <a href="@Model.Link(perspective: v)" class="repeat-seg-opt @(Model.Perspective == v ? "active" : "")"
+               aria-current="@(Model.Perspective == v ? "true" : null)">@L[key]</a>
+        }
+    </nav>
+</div>
+<div class="report-period">
+    <a href="@Model.Link(period: Model.Period.Previous)" class="report-period-arrow" aria-label="@L["Reports.Previous"]">‹</a>
+    <strong id="report-period-label">@r.Year</strong>
+    @if (Model.Period.Start < Model.Current.Start)
+    {
+        <a href="@Model.Link(period: Model.Period.Next)" class="report-period-arrow" aria-label="@L["Reports.Next"]">›</a>
+    }
+    else
+    {
+        <span class="report-period-arrow disabled" aria-hidden="true">›</span>
+    }
+</div>
+
+@if (r.IsEmpty)
+{
+    <p class="report-empty">@L["Year.Empty", r.Year]</p>
+    return;
+}
+
+<section class="year-hero app-card">
+    <div class="year-hero-label">@(r.InProgress ? L["Year.TotalSoFar", r.Year] : L["Year.Total", r.Year])</div>
+    <div class="year-hero-value" id="year-total">@ReportCharts.Money(r.TotalCents)</div>
+    @if (r.Change is { } change)
+    {
+        <div class="year-hero-sub">
+            @(change >= 0 ? "▲" : "▼") @Math.Abs(change).ToString("P0", culture)
+            @(r.InProgress ? L["Year.VsLastYearToDate", r.Year - 1] : L["Year.VsLastYear", r.Year - 1])
+        </div>
+    }
+    <div class="year-hero-sub">@L["Year.CountAverage", r.Count, ReportCharts.Money(r.AverageCents)]</div>
+</section>
+
+<section class="app-card report-card" aria-labelledby="year-months-title">
+    <h2 class="report-card-title" id="year-months-title">@L["Year.Months"]</h2>
+    <div class="report-chart" style="height:220px" data-locale="@locale"
+         data-chart="@InsightCharts.YearMonths(r.Months, r.TopMonth).ToJson()" role="img" aria-label="@L["Year.Months"]"></div>
+    <p class="report-hint">
+        @L["Year.TopMonth", culture.TextInfo.ToTitleCase(culture.DateTimeFormat.GetMonthName(r.TopMonth + 1)), ReportCharts.Money(r.Months[r.TopMonth])]
+    </p>
+</section>
+
+<section class="app-card report-card" aria-labelledby="year-cats-title">
+    <h2 class="report-card-title" id="year-cats-title">@L["Year.Categories"]</h2>
+    <ul class="group-summary-list">
+        @foreach (var c in r.Categories)
+        {
+            <li class="group-summary-cat">
+                <span>@CategoryLabel(c.Id)</span>
+                <span class="group-summary-amount">@ReportCharts.Money(c.Cents) · @Share(c.Cents)</span>
+                <span class="group-summary-bar"><span style="width:@((c.Cents * 100m / r.TotalCents).ToString("0.#", CultureInfo.InvariantCulture))%"></span></span>
+            </li>
+        }
+    </ul>
+</section>
+
+<div class="insight-cards">
+    @if (r.Biggest is { } big)
+    {
+        <div class="insight-card" id="year-biggest">
+            <div class="insight-card-title">🏆 @L["Year.Biggest"]</div>
+            <div class="insight-card-value">@ReportCharts.Money(big.Cents)</div>
+            <div class="insight-card-sub">@big.Description · @big.Date.ToString("d", culture)</div>
+        </div>
+    }
+    @if (r.MostRepeated is { } rep)
+    {
+        <div class="insight-card">
+            <div class="insight-card-title">🔂 @L["Year.MostRepeated"]</div>
+            <div class="insight-card-value">@rep.Description ×@rep.Count</div>
+            <div class="insight-card-sub">@ReportCharts.Money(rep.Cents)</div>
+        </div>
+    }
+    @if (r.BusiestWeekday is { } day)
+    {
+        <div class="insight-card">
+            <div class="insight-card-title">📅 @L["Year.BusiestWeekday"]</div>
+            <div class="insight-card-value">@culture.TextInfo.ToTitleCase(culture.DateTimeFormat.GetDayName(day.Day))</div>
+            <div class="insight-card-sub">@ReportCharts.Money(day.Cents) · @L["Reports.ExpenseCount", day.Count]</div>
+        </div>
+    }
+</div>
+
+<section class="app-card report-card" aria-labelledby="year-type-title">
+    <h2 class="report-card-title" id="year-type-title">@L["Year.FixedVsVariable"]</h2>
+    <ul class="group-summary-list">
+        @foreach (var t in r.ByType)
+        {
+            <li class="group-summary-cat">
+                <span>@ReportCharts.KindLabel(t.Kind, L)</span>
+                <span class="group-summary-amount">@ReportCharts.Money(t.Cents) · @Share(t.Cents)</span>
+                <span class="group-summary-bar"><span style="width:@((t.Cents * 100m / r.TotalCents).ToString("0.#", CultureInfo.InvariantCulture))%"></span></span>
+            </li>
+        }
+    </ul>
+</section>
+
+@if (r.Members.Count > 1)
+{
+    <section class="app-card report-card" aria-labelledby="year-members-title">
+        <h2 class="report-card-title" id="year-members-title">
+            @L["Expenses.Group.Summary.Members"] <span class="group-summary-note">(@L["Reports.BeforeSettlements"])</span>
+        </h2>
+        <ul class="group-summary-list">
+            @foreach (var m in r.Members)
+            {
+                <li>
+                    <span>@NameFormat.First(Model.Names.GetValueOrDefault(m.UserId) ?? "?")</span>
+                    <span class="group-summary-amount"><partial name="_PaidSpentLine" model="(m.PaidCents, m.ShareCents)" /></span>
+                </li>
+            }
+        </ul>
+        @if (r.SettlementCount > 0)
+        {
+            <p class="report-hint" id="year-settlements">@L["Year.Settlements", r.SettlementCount, ReportCharts.Money(r.SettlementCents)]</p>
+        }
+    </section>
+}

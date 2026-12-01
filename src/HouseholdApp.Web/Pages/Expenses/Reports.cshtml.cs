@@ -35,6 +35,9 @@ public abstract class ReportPageModel(ICurrentUser currentUser, IHouseholdGuard 
     public ReportPeriod Current { get; private set; } = default!;
     public ReportPerspective Perspective { get; private set; }
 
+    /// <summary>Set by pages that only make sense at one granularity, whatever the query string says.</summary>
+    protected virtual ReportGranularity? FixedGranularity => null;
+
     /// <summary>The Razor page these links point at.</summary>
     protected abstract string PageName { get; }
 
@@ -61,7 +64,7 @@ public abstract class ReportPageModel(ICurrentUser currentUser, IHouseholdGuard 
 
     protected async Task ResolveAsync()
     {
-        var granularity = ReportQuery.ParseGranularity(GranularityKey);
+        var granularity = FixedGranularity ?? ReportQuery.ParseGranularity(GranularityKey);
         Perspective = ReportQuery.ParsePerspective(PerspectiveKey);
         Current = ReportPeriod.Containing(granularity, await householdClock.TodayAsync(HouseholdId));
         Period = ReportPeriod.Parse(granularity, PeriodKey) ?? Current;

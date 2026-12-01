@@ -113,6 +113,34 @@ public static class InsightCharts
             MoneyAxis: true);
     }
 
+    /// <summary>The year's twelve months; the most expensive one in the second hue, so it reads without a legend.</summary>
+    public static ChartSpec YearMonths(IReadOnlyList<long> months, int topMonth)
+    {
+        var culture = CultureInfo.CurrentCulture.DateTimeFormat;
+        var option = new
+        {
+            grid = new { left = 8, right = 8, top = 12, bottom = 4, containLabel = true },
+            tooltip = new { trigger = "item" },
+            xAxis = new { type = "category", data = Enumerable.Range(1, 12).Select(m => culture.GetAbbreviatedMonthName(m)).ToList() },
+            yAxis = new { type = "value" },
+            series = new object[]
+            {
+                new
+                {
+                    type = "bar", barMaxWidth = 24,
+                    data = months.Select((c, i) => (object)new
+                    {
+                        value = c / 100m,
+                        itemStyle = new { color = i == topMonth && c > 0 ? Palette[1] : Palette[0], borderRadius = new[] { 4, 4, 0, 0 } },
+                    }).ToList(),
+                },
+            },
+        };
+        return new ChartSpec(option,
+            [months.Select((c, i) => $"{culture.GetMonthName(i + 1)}: {ReportCharts.Money(c)}").ToList()],
+            MoneyAxis: true);
+    }
+
     /// <summary>One square per day of the period, darker to brighter blue with the amount.</summary>
     public static ChartSpec Calendar(IReadOnlyList<DaySpend> days, ReportPeriod period, IStringLocalizer l)
     {

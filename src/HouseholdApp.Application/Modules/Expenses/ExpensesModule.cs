@@ -79,6 +79,9 @@ public static class ExpensesModule
         services.AddEventHandler<ExpenseCategorized, ExpenseSummaryCacheInvalidationHandler>();
         services.AddEventHandler<ExpenseGroupDeleted, ExpenseSummaryCacheInvalidationHandler>();
         services.AddEventHandler<ExpenseGroupRestored, ExpenseSummaryCacheInvalidationHandler>();
+        services.AddEventHandler<SettlementRecorded, ExpenseSummaryCacheInvalidationHandler>();
+        services.AddScoped<IYearReviews, YearReviewService>();
+        services.Decorate<IYearReviews, CachingYearReviews>();
         services.AddScoped<IExpenseQueries, ExpenseQueryService>();
         services.AddScoped<IActivityFeedQueries, ActivityFeedQueryService>();
         services.AddScoped<IExpenseMemberRemoval, ExpenseMemberRemovalService>();

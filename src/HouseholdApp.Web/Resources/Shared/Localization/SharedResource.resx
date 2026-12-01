@@ -1376,4 +1376,52 @@
   <data name="Reports.BeforeSettlements" xml:space="preserve">
     <value>before settlements</value>
   </data>
+  <data name="Year.Title" xml:space="preserve">
+    <value>{0} in review</value>
+  </data>
+  <data name="Year.Link" xml:space="preserve">
+    <value>Year in review</value>
+  </data>
+  <data name="Year.Empty" xml:space="preserve">
+    <value>No expenses in {0}.</value>
+  </data>
+  <data name="Year.Total" xml:space="preserve">
+    <value>Spent in {0}</value>
+  </data>
+  <data name="Year.TotalSoFar" xml:space="preserve">
+    <value>Spent in {0} so far</value>
+  </data>
+  <data name="Year.VsLastYear" xml:space="preserve">
+    <value>vs {0}</value>
+  </data>
+  <data name="Year.VsLastYearToDate" xml:space="preserve">
+    <value>vs {0} by this date</value>
+  </data>
+  <data name="Year.CountAverage" xml:space="preserve">
+    <value>{0} expenses · {1} on average</value>
+  </data>
+  <data name="Year.Months" xml:space="preserve">
+    <value>Month by month</value>
+  </data>
+  <data name="Year.TopMonth" xml:space="preserve">
+    <value>Most expensive month: {0} ({1})</value>
+  </data>
+  <data name="Year.Categories" xml:space="preserve">
+    <value>Top categories</value>
+  </data>
+  <data name="Year.Biggest" xml:space="preserve">
+    <value>Biggest expense</value>
+  </data>
+  <data name="Year.MostRepeated" xml:space="preserve">
+    <value>Most repeated</value>
+  </data>
+  <data name="Year.BusiestWeekday" xml:space="preserve">
+    <value>Busiest weekday</value>
+  </data>
+  <data name="Year.FixedVsVariable" xml:space="preserve">
+    <value>Fixed vs variable</value>
+  </data>
+  <data name="Year.Settlements" xml:space="preserve">
+    <value>{0} settlements · {1} paid back</value>
+  </data>
 </root>

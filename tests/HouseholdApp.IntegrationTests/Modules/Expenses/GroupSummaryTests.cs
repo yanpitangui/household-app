@@ -1,5 +1,6 @@
 using HouseholdApp.Application.Modules.Expenses.Application.Operations;
 using HouseholdApp.Application.Modules.Expenses.Application.Ports;
+using HouseholdApp.Application.Modules.Expenses.Application.Reports;
 using HouseholdApp.Application.Modules.Expenses.Domain;
 using HouseholdApp.Application.Modules.Expenses.Infrastructure;
 using HouseholdApp.Application.Shared.Events;
@@ -27,6 +28,7 @@ public sealed class GroupSummaryTests(PostgresFixture db) : IAsyncDisposable
         services.AddEventHandler<ExpenseRecorded, ExpenseSummaryCacheInvalidationHandler>();
         services.AddEventHandler<ExpenseVoided, ExpenseSummaryCacheInvalidationHandler>();
         services.AddEventHandler<ExpenseGroupDeleted, ExpenseSummaryCacheInvalidationHandler>();
+        services.AddEventHandler<SettlementRecorded, ExpenseSummaryCacheInvalidationHandler>();
         return services.BuildServiceProvider();
     }
 
@@ -83,5 +85,32 @@ public sealed class GroupSummaryTests(PostgresFixture db) : IAsyncDisposable
         await Assert.That(await Summaries(qs).GetAsync(household, trip)).IsNotNull();
         await commands.DeleteExpenseGroupAsync(household, trip);
         await Assert.That(await Summaries(qs).GetAsync(household, trip)).IsNull();
+    }
+
+    [Test]
+    public async Task Year_review_is_cached_until_a_settlement_clears_it()
+    {
+        var bia = Guid.NewGuid();
+        var (household, home) = (Guid.NewGuid(), Guid.NewGuid());
+        await ExpenseTestData.SeedGroupAsync(Store, household, home, "Home");
+        await using var scope = _provider.CreateAsyncScope();
+        var commands = Commands(Store, scope.ServiceProvider);
+        await commands.RecordExpenseAsync(household, home, "Mercado", DateTimeOffset.Parse("2026-03-01T00:00:00Z"),
+            [new FundingSourceDto(Ana, 1000)], [new AllocationDto(Ana, 500), new AllocationDto(bia, 500)]);
+
+        await using var qs = Store.QuerySession();
+        IYearReviews Reviews() => new CachingYearReviews(
+            new YearReviewService(qs, new FakeHouseholdClock(new FakeTimeProvider(Now))),
+            _provider.GetRequiredService<IFusionCache>(), new FakeHouseholdClock(new FakeTimeProvider(Now)));
+
+        var before = await Reviews().GetAsync(household, Ana, 2026, ReportPerspective.Household);
+        await Assert.That(before.TotalCents).IsEqualTo(1000);
+        await Assert.That(before.SettlementCount).IsEqualTo(0);
+
+        await commands.RecordGroupSettlementAsync(household, home, bia, Ana, 500, DateTimeOffset.Parse("2026-04-01T00:00:00Z"));
+
+        var after = await Reviews().GetAsync(household, Ana, 2026, ReportPerspective.Household);
+        await Assert.That(after.SettlementCount).IsEqualTo(1);
+        await Assert.That(after.SettlementCents).IsEqualTo(500);
     }
 }

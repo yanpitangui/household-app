@@ -1376,4 +1376,52 @@
   <data name="Reports.BeforeSettlements" xml:space="preserve">
     <value>antes dos acertos</value>
   </data>
+  <data name="Year.Title" xml:space="preserve">
+    <value>Retrospectiva {0}</value>
+  </data>
+  <data name="Year.Link" xml:space="preserve">
+    <value>Retrospectiva do ano</value>
+  </data>
+  <data name="Year.Empty" xml:space="preserve">
+    <value>Nenhuma despesa em {0}.</value>
+  </data>
+  <data name="Year.Total" xml:space="preserve">
+    <value>Gasto em {0}</value>
+  </data>
+  <data name="Year.TotalSoFar" xml:space="preserve">
+    <value>Gasto em {0} até agora</value>
+  </data>
+  <data name="Year.VsLastYear" xml:space="preserve">
+    <value>vs {0}</value>
+  </data>
+  <data name="Year.VsLastYearToDate" xml:space="preserve">
+    <value>vs {0} até esta data</value>
+  </data>
+  <data name="Year.CountAverage" xml:space="preserve">
+    <value>{0} despesas · {1} em média</value>
+  </data>
+  <data name="Year.Months" xml:space="preserve">
+    <value>Mês a mês</value>
+  </data>
+  <data name="Year.TopMonth" xml:space="preserve">
+    <value>Mês mais caro: {0} ({1})</value>
+  </data>
+  <data name="Year.Categories" xml:space="preserve">
+    <value>Maiores categorias</value>
+  </data>
+  <data name="Year.Biggest" xml:space="preserve">
+    <value>Maior despesa</value>
+  </data>
+  <data name="Year.MostRepeated" xml:space="preserve">
+    <value>Mais repetida</value>
+  </data>
+  <data name="Year.BusiestWeekday" xml:space="preserve">
+    <value>Dia que mais gasta</value>
+  </data>
+  <data name="Year.FixedVsVariable" xml:space="preserve">
+    <value>Fixo vs variável</value>
+  </data>
+  <data name="Year.Settlements" xml:space="preserve">
+    <value>{0} acertos · {1} devolvidos</value>
+  </data>
 </root>
