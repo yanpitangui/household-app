@@ -16,7 +16,6 @@ public static class ImportErrorCode
     public const string DuplicateTotal = nameof(DuplicateTotal);
     public const string NoRows = nameof(NoRows);
     public const string RowNotBalanced = nameof(RowNotBalanced);
-    public const string ZeroRow = nameof(ZeroRow);
     public const string ShareExceedsCost = nameof(ShareExceedsCost);
     public const string PaymentMismatch = nameof(PaymentMismatch);
     public const string TotalMismatch = nameof(TotalMismatch);
@@ -53,7 +52,8 @@ public sealed record ImportPlan(
     IReadOnlyList<PlannedExpense> Expenses,
     IReadOnlyList<PlannedSettlement> Settlements,
     IReadOnlyList<long> ComputedNetCents,
-    IReadOnlyList<long> ReportedNetCents)
+    IReadOnlyList<long> ReportedNetCents,
+    int SkippedUnsplit = 0)
 {
     public bool IsBalanced => ComputedNetCents.SequenceEqual(ReportedNetCents);
     public int EntryCount => Expenses.Count + Settlements.Count;

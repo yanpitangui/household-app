@@ -46,6 +46,22 @@ public sealed class SplitwiseCsvWriterTests
     }
 
     [Test]
+    public async Task An_unsplit_expense_is_exported_but_left_out_on_import()
+    {
+        var group = Group() with
+        {
+            Entries = [.. Group().Entries, new ExportEntry(new DateOnly(2026, 11, 5), At, "Feira", "Groceries", 4000,
+                new Dictionary<Guid, long> { [Ana] = 0 })],
+        };
+        var csv = SplitwiseCsvWriter.Write(group);
+        await Assert.That(csv).Contains("2026-11-05,Feira,Groceries,40.00,BRL,0.00,0.00");
+
+        var plan = SplitwiseImportPlanner.Build(SplitwiseCsvParser.Parse(csv).File!);
+        await Assert.That(plan.Errors.Count).IsEqualTo(0);
+        await Assert.That(plan.Plan!.SkippedUnsplit).IsEqualTo(1);
+    }
+
+    [Test]
     public async Task File_names_drop_reserved_characters_and_never_repeat()
     {
         var taken = new HashSet<string>();

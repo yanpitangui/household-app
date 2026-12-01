@@ -393,7 +393,6 @@
   <data name="Import.Error.DuplicateTotal"><value>O arquivo tem mais de uma linha "Saldo total".</value></data>
   <data name="Import.Error.NoRows"><value>O arquivo não tem despesas nem pagamentos.</value></data>
   <data name="Import.Error.RowNotBalanced"><value>Os valores da linha não somam zero.</value></data>
-  <data name="Import.Error.ZeroRow"><value>A linha não altera o saldo de ninguém.</value></data>
   <data name="Import.Error.ShareExceedsCost"><value>A parte devida é maior que a despesa.</value></data>
   <data name="Import.Error.PaymentMismatch"><value>O valor do pagamento não confere com o custo.</value></data>
   <data name="Import.Error.TotalMismatch"><value>As linhas não somam o total do Splitwise. A exportação pode estar incompleta.</value></data>
@@ -1429,5 +1428,20 @@
   </data>
   <data name="Expenses.Group.Export" xml:space="preserve">
     <value>Exportar CSV (formato Splitwise)</value>
+  </data>
+  <data name="Expenses.JustMe" xml:space="preserve">
+    <value>Só eu</value>
+  </data>
+  <data name="Expenses.Split.JustMe" xml:space="preserve">
+    <value>Só você · sem divisão</value>
+  </data>
+  <data name="Expenses.NotSplit" xml:space="preserve">
+    <value>sem divisão</value>
+  </data>
+  <data name="Expenses.NotSplit.Hint" xml:space="preserve">
+    <value>Pago e gasto pela mesma pessoa: registrado, ninguém deve nada</value>
+  </data>
+  <data name="Expenses.ImportSkippedUnsplit" xml:space="preserve">
+    <value>{0} linhas sem divisão (0,00 para todos) ficam de fora: o arquivo não diz quem pagou.</value>
   </data>
 </root>

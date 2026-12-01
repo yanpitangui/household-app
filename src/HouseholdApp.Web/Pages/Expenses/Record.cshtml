@@ -81,6 +81,12 @@
             </div>
             <span class="record-split-chevron">›</span>
         </button>
+        @if (Model.Members.Count > 1)
+        {
+            <button type="button" class="just-me-chip" id="just-me-btn" aria-pressed="false" onclick="toggleJustMe()">
+                👤 @L["Expenses.JustMe"]
+            </button>
+        }
 
         @if (!isEditing && Model.EditingPlan is null && !editingRecurring)
         {
@@ -485,9 +491,41 @@
 
     function updateSplitSummaryButton() {
         const el = document.getElementById('split-summary-text');
+        const justMe = isJustMe();
+        document.getElementById('just-me-btn')?.setAttribute('aria-pressed', justMe ? 'true' : 'false');
         if (!el) return;
-        el.textContent = splitText('paidBy', payerName, meta.modes[currentMode].summary);
+        el.textContent = justMe ? meta.split.justMe : splitText('paidBy', payerName, meta.modes[currentMode].summary);
     }
+
+    // Paid by the viewer and split with nobody: tracked as the household's spending, no balance moves.
+    function isJustMe() {
+        const me = meta.repeat.currentUserId;
+        if (document.getElementById('payer-id-input').value !== me) return false;
+        if (currentMode === 'equal') {
+            const on = [...document.querySelectorAll('.split-member-row')]
+                .filter(r => r.querySelector('.split-check-btn')?.classList.contains('active'));
+            return on.length === 1 && on[0].dataset.userId === me;
+        }
+        const allocations = computeAllocations();
+        return !!allocations && allocations.length > 0 && allocations.every(a => a.cents === 0 || a.userId === me);
+    }
+
+    window.toggleJustMe = function () {
+        const me = meta.repeat.currentUserId;
+        const wasJustMe = isJustMe();
+        switchMode('equal');
+        if (wasJustMe) {
+            selectAllEqual();
+        } else {
+            const mine = document.querySelector(`.split-payer-opt[data-user-id="${me}"]`);
+            if (mine) window.selectPayer(mine);
+            document.querySelectorAll('.split-member-row').forEach(r =>
+                r.querySelector('.split-check-btn')?.classList.toggle('active', r.dataset.userId === me));
+            updateSummaryBar();
+        }
+        updateSplitSummaryButton();
+        if (instBox) refreshRepeat();
+    };
 
     function computeAllocations() {
         const tc = totalCents();
@@ -808,6 +846,7 @@
             if (input) input.value = a.cents ? moneyInput.format(a.cents) : '';
         });
         updateSummaryBar();
+        updateSplitSummaryButton();
     } else {
         switchMode('equal');
         updateSummaryBar();
@@ -841,6 +880,7 @@
       adjustments = L["Expenses.Split.Adjustments"].Value,
       memberBase = L["Expenses.Split.MemberBase"].Value,
       paidBy = L["Expenses.Split.PaidBy"].Value,
+      justMe = L["Expenses.Split.JustMe"].Value,
   }),
   "repeat": @Json.Serialize(new
   {

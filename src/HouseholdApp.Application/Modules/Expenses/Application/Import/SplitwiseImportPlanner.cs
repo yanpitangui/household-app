@@ -12,6 +12,7 @@ public static class SplitwiseImportPlanner
         var expenses = new List<PlannedExpense>();
         var settlements = new List<PlannedSettlement>();
         var errors = new List<ImportError>();
+        var skippedUnsplit = 0;
 
         foreach (var row in file.Rows)
         {
@@ -21,9 +22,10 @@ public static class SplitwiseImportPlanner
                 errors.Add(new ImportError(ImportErrorCode.RowNotBalanced, row.LineNumber));
                 continue;
             }
+            // Paid and spent by the same person: the nets cannot say who, so it is left out and counted.
             if (nets[0] == 0)
             {
-                errors.Add(new ImportError(ImportErrorCode.ZeroRow, row.LineNumber));
+                skippedUnsplit++;
                 continue;
             }
 
@@ -52,6 +54,7 @@ public static class SplitwiseImportPlanner
                 row.LineNumber, row.Date, row.Description, payer, row.CostCents, payerShare, owedToPayer, row.Category));
         }
 
+        if (errors.Count == 0 && expenses.Count + settlements.Count == 0) errors.Add(new ImportError(ImportErrorCode.NoRows));
         if (errors.Count > 0) return new PlanResult(null, errors);
 
         var computed = new long[file.People.Count];
@@ -67,7 +70,7 @@ public static class SplitwiseImportPlanner
             computed[1 - s.PayerColumn] -= s.Cents;
         }
 
-        var plan = new ImportPlan(file.People, expenses, settlements, computed, file.ReportedNetCents);
+        var plan = new ImportPlan(file.People, expenses, settlements, computed, file.ReportedNetCents, skippedUnsplit);
         return plan.IsBalanced
             ? new PlanResult(plan, [])
             : new PlanResult(plan, [new ImportError(ImportErrorCode.TotalMismatch)]);

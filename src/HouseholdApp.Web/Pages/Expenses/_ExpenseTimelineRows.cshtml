@@ -94,6 +94,11 @@
                         {
                             <span class="installment-pill">@(link.IsPayoff ? $"{link.Number}–{link.ThroughNumber}/{link.Count}" : link.Number == 0 ? L["Expenses.Plan.DownTag"].Value : $"{link.Number}/{link.Count}")</span>
                         }
+                        @if (e.FundingSources.Count == 1 && e.Allocations.Count(a => a.Cents > 0) == 1
+                             && e.Allocations.First(a => a.Cents > 0).UserId == e.FundingSources[0].UserId)
+                        {
+                            <span class="solo-pill" title="@L["Expenses.NotSplit.Hint"]">👤 @L["Expenses.NotSplit"]</span>
+                        }
                     </div>
                     <div class="list-row-meta">
                         @if (e.GroupName is not null)

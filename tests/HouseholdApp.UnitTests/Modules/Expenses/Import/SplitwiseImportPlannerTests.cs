@@ -87,11 +87,21 @@ public sealed class SplitwiseImportPlannerTests
     }
 
     [Test]
-    public async Task All_zero_row_is_rejected()
+    public async Task An_unsplit_row_is_left_out_and_counted()
+    {
+        var result = SplitwiseImportPlanner.Build(File([5000, -5000], Expense(100, 0), Expense(10000, 5000)));
+
+        await Assert.That(result.Errors.Count).IsEqualTo(0);
+        await Assert.That(result.Plan!.Expenses.Count).IsEqualTo(1);
+        await Assert.That(result.Plan.SkippedUnsplit).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task A_file_of_only_unsplit_rows_has_nothing_to_import()
     {
         var result = SplitwiseImportPlanner.Build(File([0, 0], Expense(100, 0)));
 
-        await Assert.That(result.Errors.Single().Code).IsEqualTo(ImportErrorCode.ZeroRow);
+        await Assert.That(result.Errors.Single().Code).IsEqualTo(ImportErrorCode.NoRows);
     }
 
     [Test]

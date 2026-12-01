@@ -18,6 +18,10 @@
                 @L["Expenses.ImportCounts", plan.Expenses.Count, plan.Settlements.Count,
                     plan.FirstDate.ToString("d", CultureInfo.CurrentCulture), plan.LastDate.ToString("d", CultureInfo.CurrentCulture)]
             </p>
+            @if (plan.SkippedUnsplit > 0)
+            {
+                <p class="list-row-meta" id="import-skipped">@L["Expenses.ImportSkippedUnsplit", plan.SkippedUnsplit]</p>
+            }
             <table class="table table-sm mb-0" id="import-balance-check">
                 <thead>
                     <tr>
