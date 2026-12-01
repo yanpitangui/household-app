@@ -26,6 +26,7 @@ public static class ExpensesModule
             opts.Events.AddEventType<ExpenseRecorded>();
             opts.Events.AddEventType<ExpenseVoided>();
             opts.Events.AddEventType<ExpenseCategorized>();
+            opts.Events.AddEventType<ExpenseRenamed>();
             opts.Events.AddEventType<SettlementRecorded>();
             opts.Events.AddEventType<ExpenseGroupDeleted>();
             opts.Events.AddEventType<ExpenseGroupRestored>();
@@ -81,6 +82,7 @@ public static class ExpensesModule
         services.AddEventHandler<ExpenseRecorded, ExpenseSummaryCacheInvalidationHandler>();
         services.AddEventHandler<ExpenseVoided, ExpenseSummaryCacheInvalidationHandler>();
         services.AddEventHandler<ExpenseCategorized, ExpenseSummaryCacheInvalidationHandler>();
+        services.AddEventHandler<ExpenseRenamed, ExpenseSummaryCacheInvalidationHandler>();
         services.AddEventHandler<ExpenseGroupDeleted, ExpenseSummaryCacheInvalidationHandler>();
         services.AddEventHandler<ExpenseGroupRestored, ExpenseSummaryCacheInvalidationHandler>();
         services.AddEventHandler<SettlementRecorded, ExpenseSummaryCacheInvalidationHandler>();

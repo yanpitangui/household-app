@@ -33,6 +33,7 @@ public static class HomeModule
         services.Invalidates<ExpenseRecorded>(e => e.HouseholdId);
         services.Invalidates<ExpenseVoided>(e => e.HouseholdId);
         services.Invalidates<ExpenseCategorized>(e => e.HouseholdId);
+        services.Invalidates<ExpenseRenamed>(e => e.HouseholdId);
         services.Invalidates<SettlementRecorded>(e => e.HouseholdId);
         services.Invalidates<ExpenseGroupDeleted>(e => e.HouseholdId);
         services.Invalidates<ExpenseGroupRestored>(e => e.HouseholdId);

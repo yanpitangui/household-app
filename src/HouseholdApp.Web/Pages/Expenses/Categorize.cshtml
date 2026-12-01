@@ -8,6 +8,7 @@
     var currencySymbol = CultureInfo.CurrentCulture.NumberFormat.CurrencySymbol;
     string Money(long cents) => $"{currencySymbol} {(cents / 100m).ToString("N2", CultureInfo.CurrentCulture)}";
     var applyUrl = Url.Page("Categorize", "Apply", new { householdId = Model.HouseholdId });
+    var renameUrl = Url.Page("Categorize", "Rename", new { householdId = Model.HouseholdId });
     string CategoryLabel(Guid? id) => id is { } c && Model.AllCategories.TryGetValue(c, out var dto)
         ? $"{dto.Icon} {L.CategoryName(dto)}"
         : L["Expenses.Category.None"].Value;
@@ -72,6 +73,12 @@ else
                 <form hx-post="@applyUrl" hx-trigger="change[target.tagName=='SELECT']" hx-target="#@rowId" hx-swap="outerHTML">
                     <input type="hidden" name="rowId" value="@rowId" />
                     @await Html.PartialAsync("~/Pages/Expenses/_CategoryPicker.cshtml", new CategoryPickerViewModel(Model.Categories, null, "categoryId", rowId, ShowNone: false))
+                    <div class="cluster-rename">
+                        @* Enter renames instead of submitting the form as a plain post. *@
+                        <input name="description" value="@row.Label" class="form-control form-control-sm" aria-label="@L["Expenses.Categorize.RenameTo"]"
+                               onkeydown="if (event.key === 'Enter') { event.preventDefault(); this.nextElementSibling.click(); }" />
+                        <button type="button" class="btn btn-sm btn-outline-secondary" hx-post="@renameUrl" hx-target="#@rowId" hx-swap="outerHTML">@L["Expenses.Categorize.Rename"]</button>
+                    </div>
                     @foreach (var t in row.Templates)
                     {
                         <label class="cluster-template">

@@ -89,11 +89,7 @@ public sealed class ExpenseCommandService(
             .ToListAsync(ct);
         if (expenses.Count != ids.Count)
             throw new DomainRuleException("Errors.Expense.NotFound", "Expense not found.");
-        var groupIds = expenses.Select(e => e.ExpenseGroupId).Distinct().ToList();
-        var deletedGroup = await session.Query<ExpenseGroupDocument>()
-            .AnyAsync(g => g.Id.IsOneOf(groupIds) && g.DeletedAt != null, ct);
-        if (deletedGroup)
-            throw new DomainRuleException("Expenses.Group.Gone", "Expense group is deleted.");
+        await EnsureNoDeletedGroupAsync(expenses, ct);
 
         var now = time.GetUtcNow();
         var changed = 0;
@@ -115,12 +111,7 @@ public sealed class ExpenseCommandService(
         var expenses = await session.Query<ExpenseReadModel>()
             .Where(e => e.HouseholdId == householdId && e.CategoryBatchId == batchId && !e.IsVoided)
             .ToListAsync(ct);
-        if (expenses.Count == 0) return 0;
-        var groupIds = expenses.Select(e => e.ExpenseGroupId).Distinct().ToList();
-        var deletedGroups = (await session.Query<ExpenseGroupDocument>()
-            .Where(g => g.Id.IsOneOf(groupIds) && g.DeletedAt != null)
-            .Select(g => g.Id)
-            .ToListAsync(ct)).ToHashSet();
+        var deletedGroups = await DeletedGroupsAsync(expenses, ct);
 
         var now = time.GetUtcNow();
         var changed = 0;
@@ -130,6 +121,52 @@ public sealed class ExpenseCommandService(
                 e.Id, householdId, e.CategoryId, e.IsVoided, e.PreviousCategoryId, now, currentUser.Id);
             if (categorized is null) continue;
             session.Events.Append(e.Id, categorized);
+            changed++;
+        }
+        if (changed > 0) await session.SaveChangesAsync(ct);
+        return changed;
+    }
+
+    public async Task<int> RenameAsync(
+        Guid householdId, IReadOnlyList<Guid> expenseIds, string description, Guid? batchId = null,
+        CancellationToken ct = default)
+    {
+        var ids = expenseIds.Distinct().ToList();
+        if (ids.Count == 0) return 0;
+        var expenses = await session.Query<ExpenseReadModel>()
+            .Where(e => e.HouseholdId == householdId && e.Id.IsOneOf(ids))
+            .ToListAsync(ct);
+        if (expenses.Count != ids.Count)
+            throw new DomainRuleException("Errors.Expense.NotFound", "Expense not found.");
+        await EnsureNoDeletedGroupAsync(expenses, ct);
+
+        var now = time.GetUtcNow();
+        var changed = 0;
+        foreach (var e in expenses)
+        {
+            var renamed = Expense.Rename(e.Id, householdId, e.Description, e.IsVoided, description, now, currentUser.Id, batchId);
+            if (renamed is null) continue;
+            session.Events.Append(e.Id, renamed);
+            changed++;
+        }
+        if (changed > 0) await session.SaveChangesAsync(ct);
+        return changed;
+    }
+
+    public async Task<int> UndoRenameBatchAsync(Guid householdId, Guid batchId, CancellationToken ct = default)
+    {
+        var expenses = await session.Query<ExpenseReadModel>()
+            .Where(e => e.HouseholdId == householdId && e.RenameBatchId == batchId && !e.IsVoided)
+            .ToListAsync(ct);
+        var deletedGroups = await DeletedGroupsAsync(expenses, ct);
+
+        var now = time.GetUtcNow();
+        var changed = 0;
+        foreach (var e in expenses.Where(e => e.PreviousDescription is not null && !deletedGroups.Contains(e.ExpenseGroupId)))
+        {
+            var renamed = Expense.Rename(e.Id, householdId, e.Description, e.IsVoided, e.PreviousDescription!, now, currentUser.Id);
+            if (renamed is null) continue;
+            session.Events.Append(e.Id, renamed);
             changed++;
         }
         if (changed > 0) await session.SaveChangesAsync(ct);
@@ -287,6 +324,22 @@ public sealed class ExpenseCommandService(
             throw new DomainRuleException("Errors.Category.NotFound", "Category not found.");
         if (category.ArchivedAt is not null && id != keep)
             throw new DomainRuleException("Errors.Category.Archived", "This category is archived.");
+    }
+
+    private async Task<HashSet<Guid>> DeletedGroupsAsync(IReadOnlyList<ExpenseReadModel> expenses, CancellationToken ct)
+    {
+        if (expenses.Count == 0) return [];
+        var groupIds = expenses.Select(e => e.ExpenseGroupId).Distinct().ToList();
+        return (await session.Query<ExpenseGroupDocument>()
+            .Where(g => g.Id.IsOneOf(groupIds) && g.DeletedAt != null)
+            .Select(g => g.Id)
+            .ToListAsync(ct)).ToHashSet();
+    }
+
+    private async Task EnsureNoDeletedGroupAsync(IReadOnlyList<ExpenseReadModel> expenses, CancellationToken ct)
+    {
+        if ((await DeletedGroupsAsync(expenses, ct)).Count > 0)
+            throw new DomainRuleException("Expenses.Group.Gone", "Expense group is deleted.");
     }
 
     private static List<FundingSource> ToDomain(IReadOnlyList<FundingSourceDto> dtos) =>

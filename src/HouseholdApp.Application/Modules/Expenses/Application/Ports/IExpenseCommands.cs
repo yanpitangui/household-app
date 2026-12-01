@@ -39,6 +39,17 @@ public interface IExpenseCommands
     /// </summary>
     Task<int> UndoCategorizeBatchAsync(Guid householdId, Guid batchId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Renames each expense to <paramref name="description"/> without touching money or ids; expenses already
+    /// named so are left alone. Returns how many changed. <paramref name="batchId"/> groups it for undo.
+    /// </summary>
+    Task<int> RenameAsync(
+        Guid householdId, IReadOnlyList<Guid> expenseIds, string description, Guid? batchId = null,
+        CancellationToken ct = default);
+
+    /// <summary>Gives every expense whose latest rename is still <paramref name="batchId"/>'s its previous description back.</summary>
+    Task<int> UndoRenameBatchAsync(Guid householdId, Guid batchId, CancellationToken ct = default);
+
     Task<Guid> RecordGroupSettlementAsync(
         Guid householdId, Guid groupId, Guid payerId, Guid recipientId, long cents, DateTimeOffset date,
         CancellationToken ct = default);

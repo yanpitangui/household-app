@@ -817,11 +817,23 @@
   <data name="Errors.Expense.Voided" xml:space="preserve">
     <value>A voided expense can't be changed.</value>
   </data>
+  <data name="Errors.Expense.DescriptionRequired" xml:space="preserve">
+    <value>A description is required.</value>
+  </data>
   <data name="Expenses.Categories" xml:space="preserve">
     <value>Categories</value>
   </data>
   <data name="Expenses.Categorize" xml:space="preserve">
     <value>Categorize expenses</value>
+  </data>
+  <data name="Expenses.Categorize.Renamed" xml:space="preserve">
+    <value>Renamed {0} to “{1}”.</value>
+  </data>
+  <data name="Expenses.Categorize.RenameTo" xml:space="preserve">
+    <value>Rename the checked expenses to</value>
+  </data>
+  <data name="Expenses.Categorize.Rename" xml:space="preserve">
+    <value>Rename</value>
   </data>
   <data name="Expenses.Categorize.AllCategories" xml:space="preserve">
     <value>All categories</value>
@@ -830,7 +842,7 @@
     <value>Filter by category</value>
   </data>
   <data name="Expenses.Categorize.Hint" xml:space="preserve">
-    <value>Similar descriptions share a row. Pick a category to move the whole row, recurring expenses included.</value>
+    <value>Similar descriptions share a row. Pick a category to move the whole row, recurring expenses included, or rename it to one spelling.</value>
   </data>
   <data name="Expenses.Categorize.Moved" xml:space="preserve">
     <value>Moved {0} to {1}.</value>

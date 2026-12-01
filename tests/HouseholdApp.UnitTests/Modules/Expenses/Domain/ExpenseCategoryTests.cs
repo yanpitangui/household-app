@@ -33,6 +33,17 @@ public sealed class ExpenseCategoryTests
     }
 
     [Test]
+    public async Task Rename_trims_and_remembers_the_old_description()
+    {
+        var e = Expense.Rename(Guid.NewGuid(), Household, "Faxina 03/10", isVoided: false, "  Faxina ", Now, Ana);
+        await Assert.That(e!.Description).IsEqualTo("Faxina");
+        await Assert.That(e.PreviousDescription).IsEqualTo("Faxina 03/10");
+        await Assert.That(Expense.Rename(Guid.NewGuid(), Household, "Faxina", false, "Faxina", Now, Ana)).IsNull();
+        await Assert.That(() => Expense.Rename(Guid.NewGuid(), Household, "Faxina", false, " ", Now, Ana))
+            .Throws<DomainRuleException>();
+    }
+
+    [Test]
     public async Task Categorize_into_the_current_category_is_a_no_op()
     {
         var category = Guid.NewGuid();

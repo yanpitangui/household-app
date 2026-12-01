@@ -83,6 +83,23 @@ public sealed class Expense : AggregateRoot
             Guid.CreateVersion7(), now, expenseId, householdId, categoryId, performedByUserId, batchId, currentCategoryId);
     }
 
+    /// <summary>
+    /// The event that renames an expense to <paramref name="description"/> (trimmed), or null when it already has it.
+    /// Static for the same reason as <see cref="Categorize"/>.
+    /// </summary>
+    public static ExpenseRenamed? Rename(
+        Guid expenseId, Guid householdId, string currentDescription, bool isVoided, string description,
+        DateTimeOffset now, Guid performedByUserId, Guid? batchId = null)
+    {
+        if (isVoided) throw new DomainRuleException("Errors.Expense.Voided", "A voided expense can't be changed.");
+        var trimmed = description.Trim();
+        if (trimmed.Length == 0)
+            throw new DomainRuleException("Errors.Expense.DescriptionRequired", "A description is required.");
+        if (trimmed == currentDescription) return null;
+        return new ExpenseRenamed(
+            Guid.CreateVersion7(), now, expenseId, householdId, trimmed, currentDescription, performedByUserId, batchId);
+    }
+
     public static Expense Create(ExpenseRecorded e) => new()
     {
         Id = e.ExpenseId,
@@ -99,6 +116,7 @@ public sealed class Expense : AggregateRoot
 
     public void Apply(ExpenseVoided e) => IsVoided = true;
     public void Apply(ExpenseCategorized e) => CategoryId = e.CategoryId;
+    public void Apply(ExpenseRenamed e) => Description = e.Description;
 
     private static void Validate(IReadOnlyList<FundingSource> funding, IReadOnlyList<Allocation> allocations)
     {

@@ -29,6 +29,17 @@ public sealed record ExpenseRecorded(
 
 // Changes only the label: the ledger, the feed and pushes ignore it. BatchId groups the events of one bulk change
 // (bulk categorize, Splitwise fill) so a fill can be undone as a unit.
+// Only the description changes: money, ids and balances stay, and the activity log keeps what was recorded.
+public sealed record ExpenseRenamed(
+    Guid EventId,
+    DateTimeOffset OccurredAt,
+    Guid ExpenseId,
+    Guid HouseholdId,
+    string Description,
+    string PreviousDescription,
+    Guid PerformedByUserId,
+    Guid? BatchId = null) : IDomainEvent;
+
 public sealed record ExpenseCategorized(
     Guid EventId,
     DateTimeOffset OccurredAt,

@@ -1,0 +1,11 @@
+@model HouseholdApp.Web.Pages.Expenses.CategorizeRenamedViewModel
+@{
+    var undoUrl = Url.Page("/Expenses/Categorize", "UndoRename", new { householdId = Model.HouseholdId });
+}
+<div class="uncategorized-row categorize-moved" id="@Model.RowId">
+    <form hx-post="@undoUrl" hx-swap="none">
+        <input type="hidden" name="batchId" value="@Model.BatchId" />
+        <span>@L["Expenses.Categorize.Renamed", Model.Renamed, Model.Description]</span>
+        <button type="submit" class="btn btn-sm btn-link">@L["Expenses.Categorize.Undo"]</button>
+    </form>
+</div>

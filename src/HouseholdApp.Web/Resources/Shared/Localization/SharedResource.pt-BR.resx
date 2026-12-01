@@ -817,11 +817,23 @@
   <data name="Errors.Expense.Voided" xml:space="preserve">
     <value>Uma despesa anulada não pode ser alterada.</value>
   </data>
+  <data name="Errors.Expense.DescriptionRequired" xml:space="preserve">
+    <value>A descrição é obrigatória.</value>
+  </data>
   <data name="Expenses.Categories" xml:space="preserve">
     <value>Categorias</value>
   </data>
   <data name="Expenses.Categorize" xml:space="preserve">
     <value>Categorizar despesas</value>
+  </data>
+  <data name="Expenses.Categorize.Renamed" xml:space="preserve">
+    <value>{0} renomeada(s) para “{1}”.</value>
+  </data>
+  <data name="Expenses.Categorize.RenameTo" xml:space="preserve">
+    <value>Renomear as despesas marcadas para</value>
+  </data>
+  <data name="Expenses.Categorize.Rename" xml:space="preserve">
+    <value>Renomear</value>
   </data>
   <data name="Expenses.Categorize.AllCategories" xml:space="preserve">
     <value>Todas as categorias</value>
@@ -830,7 +842,7 @@
     <value>Filtrar por categoria</value>
   </data>
   <data name="Expenses.Categorize.Hint" xml:space="preserve">
-    <value>Descrições parecidas ficam na mesma linha. Escolha uma categoria para mover a linha inteira, despesas recorrentes incluídas.</value>
+    <value>Descrições parecidas ficam na mesma linha. Escolha uma categoria para mover a linha inteira, despesas recorrentes incluídas, ou renomeie tudo para uma grafia só.</value>
   </data>
   <data name="Expenses.Categorize.Moved" xml:space="preserve">
     <value>{0} movida(s) para {1}.</value>
