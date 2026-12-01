@@ -79,7 +79,7 @@
             <p class="app-sheet-sub">@L["Expenses.Plan.PayEarlySub", range]</p>
             <div class="record-amount-row">
                 <span class="record-amount-currency">@currencySymbol</span>
-                <input id="payoff-amount" name="amount" type="number" step="0.01" min="0.01" required
+                <input id="payoff-amount" name="amount" type="number" inputmode="decimal" step="0.01" min="0.01" required
                        max="@NumberInput.Value(s.RemainingCents / 100m)" value="@NumberInput.Value(s.RemainingCents / 100m)"
                        class="record-amount-input" data-remaining="@s.RemainingCents" />
             </div>

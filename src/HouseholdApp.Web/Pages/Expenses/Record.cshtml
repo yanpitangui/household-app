@@ -64,7 +64,7 @@
 
         <div class="record-amount-row">
             <span class="record-amount-currency">@currencySymbol</span>
-            <input id="amount-input" name="Amount" type="number" step="0.01" min="0.01"
+            <input id="amount-input" name="Amount" type="number" inputmode="decimal" step="0.01" min="0.01"
                    class="record-amount-input" placeholder="@moneyPlaceholder"
                    value="@NumberInput.Value(Model.Amount)" readonly="@(Model.EditingPlan is not null)" />
         </div>
@@ -104,7 +104,7 @@
                 </div>
                 <div class="repeat-row">
                     <span>@L["Expenses.Repeat.DownPayment"]</span>
-                    <input type="number" id="down-field" class="form-control repeat-money" step="0.01" min="0"
+                    <input type="number" inputmode="decimal" id="down-field" class="form-control repeat-money" step="0.01" min="0"
                            placeholder="@moneyPlaceholder" value="@NumberInput.Value(Model.DownPayment)" oninput="onDownInput()" />
                 </div>
                 <div class="repeat-hint">@L["Expenses.Repeat.DownPaymentHint"]</div>
@@ -260,13 +260,13 @@
                 </div>
 
                 <div class="split-input" data-for="pct" style="display:none;align-items:center">
-                    <input type="number" min="0" max="100" step="1" class="split-pct-inp"
+                    <input type="number" inputmode="numeric" min="0" max="100" step="1" class="split-pct-inp"
                            placeholder="0" oninput="updateSummaryBar()">
                     <span class="split-pct-suffix">%</span>
                 </div>
 
                 <div class="split-input" data-for="shares" style="display:none;align-items:center">
-                    <input type="number" min="0" step="1" value="1" class="split-shares-inp"
+                    <input type="number" inputmode="numeric" min="0" step="1" value="1" class="split-shares-inp"
                            oninput="updateSummaryBar()">
                     <span class="split-shares-suffix">pts</span>
                 </div>
