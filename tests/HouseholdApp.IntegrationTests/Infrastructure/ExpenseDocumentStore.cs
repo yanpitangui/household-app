@@ -25,6 +25,7 @@ public static class ExpenseDocumentStore
             opts.Events.AddEventType<ExpenseRecorded>();
             opts.Events.AddEventType<ExpenseVoided>();
             opts.Events.AddEventType<ExpenseCategorized>();
+            opts.Events.AddEventType<ExpenseRenamed>();
             opts.Events.AddEventType<SettlementRecorded>();
             opts.Events.AddEventType<ExpenseGroupDeleted>();
             opts.Events.AddEventType<ExpenseGroupRestored>();

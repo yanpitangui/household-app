@@ -10,6 +10,7 @@ internal sealed class ExpenseSummaryCacheInvalidationHandler(IFusionCache cache)
     : IEventHandler<ExpenseRecorded>,
       IEventHandler<ExpenseVoided>,
       IEventHandler<ExpenseCategorized>,
+      IEventHandler<ExpenseRenamed>,
       IEventHandler<ExpenseGroupDeleted>,
       IEventHandler<ExpenseGroupRestored>,
       IEventHandler<SettlementRecorded>
@@ -20,6 +21,7 @@ internal sealed class ExpenseSummaryCacheInvalidationHandler(IFusionCache cache)
     public async Task HandleAsync(ExpenseRecorded e, CancellationToken ct = default) => await Clear(e.HouseholdId, ct);
     public async Task HandleAsync(ExpenseVoided e, CancellationToken ct = default) => await Clear(e.HouseholdId, ct);
     public async Task HandleAsync(ExpenseCategorized e, CancellationToken ct = default) => await Clear(e.HouseholdId, ct);
+    public async Task HandleAsync(ExpenseRenamed e, CancellationToken ct = default) => await Clear(e.HouseholdId, ct);
     public async Task HandleAsync(ExpenseGroupDeleted e, CancellationToken ct = default) => await Clear(e.HouseholdId, ct);
     public async Task HandleAsync(ExpenseGroupRestored e, CancellationToken ct = default) => await Clear(e.HouseholdId, ct);
     public async Task HandleAsync(SettlementRecorded e, CancellationToken ct = default) => await Clear(e.HouseholdId, ct);

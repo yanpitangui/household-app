@@ -102,4 +102,25 @@ public class ExpenseCategoriesTests(PlaywrightFixture pw)
         await Assert.That(await page.Locator("#uncategorized-count").InnerTextAsync()).Contains("2 without a category");
         await Assert.That(await page.Locator(".uncategorized-row:has-text('×2')").CountAsync()).IsEqualTo(1);
     }
+
+    [Test]
+    public async Task Bulk_rename_gives_a_row_one_spelling()
+    {
+        await using var ctx = await pw.NewAuthenticatedContextAsync();
+        var householdId = await pw.CreateHouseholdAsync(ctx, $"Cat HH {Guid.NewGuid().ToString("N")[..8]}");
+        var page = await ctx.NewTrackedPageAsync();
+        var groupId = await page.CreateGroupAsync(pw.AppUrl, householdId, "Home");
+        await page.RecordEqualSplitAsync(pw.AppUrl, householdId, groupId, "Faxina 03/10", "150");
+        await page.RecordEqualSplitAsync(pw.AppUrl, householdId, groupId, "faxina 17/10", "150");
+
+        await page.GotoAsync($"{pw.AppUrl}/h/{householdId}/expenses/categorize");
+        var row = page.Locator(".uncategorized-row:has-text('×2')").First;
+        await row.Locator("input[name='description']").FillAsync("Faxina");
+        await row.Locator("button:has-text('Rename')").ClickAsync();
+        await page.Locator(".categorize-moved:has-text('Renamed 2')").WaitForAsync();
+
+        await page.GotoAsync($"{pw.AppUrl}/h/{householdId}/expenses/groups/{groupId}");
+        await Assert.That(await page.Locator(".expense-row-header:has-text('Faxina')").CountAsync()).IsEqualTo(2);
+        await Assert.That(await page.Locator(".expense-row-header:has-text('03/10')").CountAsync()).IsEqualTo(0);
+    }
 }

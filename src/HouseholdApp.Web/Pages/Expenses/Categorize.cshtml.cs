@@ -15,6 +15,7 @@ public class CategorizeExpensesModel(
     ICurrentUser currentUser,
     IHouseholdGuard guard,
     IExpenseQueries expenseQueries,
+    IExpenseCommands expenseCommands,
     ICategoryOrganizer organizer,
     IExpenseCategories categories) : HouseholdPageModel(currentUser, guard)
 {
@@ -77,6 +78,32 @@ public class CategorizeExpensesModel(
         return Content("");
     }
 
+    // Renames the expenses the row still has checked; templates keep their names.
+    public async Task<IActionResult> OnPostRenameAsync(List<Guid> expenseIds, string? description, string rowId)
+    {
+        if (expenseIds.Count == 0 || string.IsNullOrWhiteSpace(description)) return Content("");
+        var batchId = Guid.CreateVersion7();
+        int renamed;
+        try
+        {
+            renamed = await expenseCommands.RenameAsync(HouseholdId, expenseIds, description, batchId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Response.Headers["HX-Reswap"] = "beforeend";
+            return Content($"<div class=\"field-error\">{System.Net.WebUtility.HtmlEncode(Loc.Explain(ex))}</div>", "text/html");
+        }
+        return Partial("~/Pages/Expenses/_CategorizeRenamed.cshtml",
+            new CategorizeRenamedViewModel(HouseholdId, rowId, batchId, renamed, description.Trim()));
+    }
+
+    public async Task<IActionResult> OnPostUndoRenameAsync(Guid batchId)
+    {
+        await expenseCommands.UndoRenameBatchAsync(HouseholdId, batchId);
+        Response.Headers["HX-Refresh"] = "true";
+        return Content("");
+    }
+
     public static string Encode(TemplateRef t) => $"{t.Kind}:{t.Id}";
 
     public static string Encode(TemplatePrior p) => $"{p.Kind}:{p.Id}:{p.CategoryId}";
@@ -119,3 +146,5 @@ public class CategorizeExpensesModel(
 
 public sealed record CategorizeMovedViewModel(
     Guid HouseholdId, string RowId, CategoryMoveResult Result, ExpenseCategoryDto? Category, int UncategorizedCount);
+
+public sealed record CategorizeRenamedViewModel(Guid HouseholdId, string RowId, Guid BatchId, int Renamed, string Description);

@@ -26,6 +26,9 @@ public sealed class ExpenseReadModel
     public Guid? CategoryBatchId { get; set; }
     // Category before the latest categorization, where undoing its batch puts the expense back.
     public Guid? PreviousCategoryId { get; set; }
+    // Batch of the latest rename and the description before it, for undoing a bulk rename.
+    public Guid? RenameBatchId { get; set; }
+    public string? PreviousDescription { get; set; }
 }
 
 public partial class ExpenseReadModelProjection : SingleStreamProjection<ExpenseReadModel, Guid>
@@ -53,6 +56,13 @@ public partial class ExpenseReadModelProjection : SingleStreamProjection<Expense
         model.CategoryId = e.CategoryId;
         model.CategoryBatchId = e.BatchId;
         model.PreviousCategoryId = e.PreviousCategoryId;
+    }
+
+    public void Apply(ExpenseRenamed e, ExpenseReadModel model)
+    {
+        model.Description = e.Description;
+        model.RenameBatchId = e.BatchId;
+        model.PreviousDescription = e.PreviousDescription;
     }
 
     public void Apply(ExpenseVoided e, ExpenseReadModel model)

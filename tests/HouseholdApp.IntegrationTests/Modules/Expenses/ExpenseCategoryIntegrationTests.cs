@@ -251,6 +251,35 @@ public sealed class ExpenseCategoryIntegrationTests(PostgresFixture db)
     }
 
     [Test]
+    public async Task Renaming_keeps_money_and_category_and_undo_restores_each_description()
+    {
+        var (household, group, groceries, _) = await SeedAsync();
+        await using var session = Store.LightweightSession();
+        var sut = Commands(session);
+        var april = await RecordAsync(sut, household, group, "EDP Abril 24", groceries);
+        var may = await RecordAsync(sut, household, group, "Edp maio");
+        var plain = await RecordAsync(sut, household, group, "EDP");
+        var batch = Guid.NewGuid();
+
+        var renamed = await sut.RenameAsync(household, [april, may, plain], " EDP ", batch);
+
+        await Assert.That(renamed).IsEqualTo(2);
+        var aprilModel = (await session.LoadAsync<ExpenseReadModel>(april))!;
+        await Assert.That(aprilModel.Description).IsEqualTo("EDP");
+        await Assert.That(aprilModel.CategoryId).IsEqualTo(groceries);
+        await Assert.That(aprilModel.TotalCents).IsEqualTo(1000);
+
+        // A rename made after the batch belongs to the person who made it.
+        await sut.RenameAsync(household, [may], "Luz");
+        var restored = await sut.UndoRenameBatchAsync(household, batch);
+
+        await Assert.That(restored).IsEqualTo(1);
+        await Assert.That((await session.LoadAsync<ExpenseReadModel>(april))!.Description).IsEqualTo("EDP Abril 24");
+        await Assert.That((await session.LoadAsync<ExpenseReadModel>(may))!.Description).IsEqualTo("Luz");
+        await Assert.That((await session.LoadAsync<ExpenseReadModel>(plain))!.Description).IsEqualTo("EDP");
+    }
+
+    [Test]
     public async Task Splitwise_fill_categorizes_the_import_and_undo_clears_only_what_it_still_decides()
     {
         var (household, _, groceries, restaurants) = await SeedAsync();
