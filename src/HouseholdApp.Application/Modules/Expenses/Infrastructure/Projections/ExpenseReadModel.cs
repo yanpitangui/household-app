@@ -24,6 +24,8 @@ public sealed class ExpenseReadModel
     public Guid? CategoryId { get; set; }
     // Batch of the latest categorization, so undoing a fill clears only what that fill still decides.
     public Guid? CategoryBatchId { get; set; }
+    // Category before the latest categorization, where undoing its batch puts the expense back.
+    public Guid? PreviousCategoryId { get; set; }
 }
 
 public partial class ExpenseReadModelProjection : SingleStreamProjection<ExpenseReadModel, Guid>
@@ -50,6 +52,7 @@ public partial class ExpenseReadModelProjection : SingleStreamProjection<Expense
     {
         model.CategoryId = e.CategoryId;
         model.CategoryBatchId = e.BatchId;
+        model.PreviousCategoryId = e.PreviousCategoryId;
     }
 
     public void Apply(ExpenseVoided e, ExpenseReadModel model)

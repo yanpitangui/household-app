@@ -67,3 +67,12 @@ public sealed record InstallmentPlanCancelled(
 /// <summary>Bookkeeping only, so the sweep stops loading finished plans; the feed and pushes skip it.</summary>
 public sealed record InstallmentPlanCompleted(
     Guid EventId, DateTimeOffset OccurredAt, Guid PlanId, Guid HouseholdId) : IDomainEvent;
+
+// Only the category moves: no activity row or push, like an expense's own categorization.
+public sealed record InstallmentPlanCategorized(
+    Guid EventId,
+    DateTimeOffset OccurredAt,
+    Guid PlanId,
+    Guid HouseholdId,
+    Guid? CategoryId,
+    Guid PerformedByUserId) : IDomainEvent;

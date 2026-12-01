@@ -197,24 +197,14 @@ public interface IExpenseQueries
     Task<UpcomingSummary> GetUpcomingAsync(
         Guid householdId, Guid? groupId, Guid viewerId, CancellationToken ct = default);
 
-    /// <summary>The category of the latest non-voided expense with the same description, unless since archived.</summary>
+    /// <summary>
+    /// The category of the latest non-voided expense with the same description, else with the same
+    /// <see cref="DescriptionStem"/>, unless since archived.
+    /// </summary>
     Task<Guid?> SuggestCategoryAsync(Guid householdId, string description, CancellationToken ct = default);
-
-    /// <summary>Most frequent descriptions first; one group when <paramref name="groupId"/> is set.</summary>
-    Task<IReadOnlyList<UncategorizedRow>> ListUncategorizedAsync(
-        Guid householdId, Guid? groupId = null, CancellationToken ct = default);
 
     Task<int> CountUncategorizedAsync(Guid householdId, CancellationToken ct = default);
 }
 
 public sealed record GroupScheduleCounts(int ActiveRecurring, int ActivePlans);
 
-/// <summary>
-/// Uncategorized, non-voided expenses of non-deleted groups that share a description (compared by
-/// <see cref="DescriptionKey"/>), for categorizing them in one pick. Description is the most recent spelling.
-/// </summary>
-public sealed record UncategorizedRow(
-    string Key, string Description, int Count, long TotalCents, DateTimeOffset FirstDate, DateTimeOffset LastDate,
-    IReadOnlyList<UncategorizedExpense> Expenses);
-
-public sealed record UncategorizedExpense(Guid Id, string Description, DateTimeOffset Date, long TotalCents, string GroupIcon);

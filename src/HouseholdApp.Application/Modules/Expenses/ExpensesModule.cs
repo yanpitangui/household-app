@@ -32,11 +32,13 @@ public static class ExpensesModule
             opts.Events.AddEventType<ExpenseGroupUpdated>();
             opts.Events.AddEventType<InstallmentPlanCreated>();
             opts.Events.AddEventType<InstallmentPlanUpdated>();
+            opts.Events.AddEventType<InstallmentPlanCategorized>();
             opts.Events.AddEventType<InstallmentPlanPaidEarly>();
             opts.Events.AddEventType<InstallmentPlanCancelled>();
             opts.Events.AddEventType<InstallmentPlanCompleted>();
             opts.Events.AddEventType<RecurringExpenseCreated>();
             opts.Events.AddEventType<RecurringExpenseUpdated>();
+            opts.Events.AddEventType<RecurringExpenseCategorized>();
             opts.Events.AddEventType<RecurringExpenseScheduleLocalized>();
             opts.Events.AddEventType<RecurringExpenseOccurred>();
             opts.Events.AddEventType<RecurringExpenseEnded>();
@@ -71,6 +73,7 @@ public static class ExpensesModule
         services.AddScoped<IExpenseImport, ExpenseImportService>();
         services.AddScoped<IExpenseCategories, ExpenseCategoryService>();
         services.AddScoped<ICategoryFill, CategoryFillService>();
+        services.AddScoped<ICategoryOrganizer, CategoryOrganizerService>();
         services.AddScoped<IExpenseReports, ExpenseReportService>();
         services.AddScoped<IExpenseExport, ExpenseExportService>();
         services.AddScoped<IGroupSummaries, GroupSummaryService>();

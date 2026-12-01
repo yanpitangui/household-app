@@ -25,6 +25,14 @@ public sealed class ExpenseCategoryTests
     }
 
     [Test]
+    public async Task Categorize_remembers_the_category_it_replaces()
+    {
+        var before = Guid.NewGuid();
+        var e = Expense.Categorize(Guid.NewGuid(), Household, before, isVoided: false, Guid.NewGuid(), Now, Ana);
+        await Assert.That(e!.PreviousCategoryId).IsEqualTo(before);
+    }
+
+    [Test]
     public async Task Categorize_into_the_current_category_is_a_no_op()
     {
         var category = Guid.NewGuid();

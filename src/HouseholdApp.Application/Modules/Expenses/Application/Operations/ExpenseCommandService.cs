@@ -109,6 +109,33 @@ public sealed class ExpenseCommandService(
         return changed;
     }
 
+    // The previous category may have been archived since; going back to it is still allowed.
+    public async Task<int> UndoCategorizeBatchAsync(Guid householdId, Guid batchId, CancellationToken ct = default)
+    {
+        var expenses = await session.Query<ExpenseReadModel>()
+            .Where(e => e.HouseholdId == householdId && e.CategoryBatchId == batchId && !e.IsVoided)
+            .ToListAsync(ct);
+        if (expenses.Count == 0) return 0;
+        var groupIds = expenses.Select(e => e.ExpenseGroupId).Distinct().ToList();
+        var deletedGroups = (await session.Query<ExpenseGroupDocument>()
+            .Where(g => g.Id.IsOneOf(groupIds) && g.DeletedAt != null)
+            .Select(g => g.Id)
+            .ToListAsync(ct)).ToHashSet();
+
+        var now = time.GetUtcNow();
+        var changed = 0;
+        foreach (var e in expenses.Where(e => !deletedGroups.Contains(e.ExpenseGroupId)))
+        {
+            var categorized = Expense.Categorize(
+                e.Id, householdId, e.CategoryId, e.IsVoided, e.PreviousCategoryId, now, currentUser.Id);
+            if (categorized is null) continue;
+            session.Events.Append(e.Id, categorized);
+            changed++;
+        }
+        if (changed > 0) await session.SaveChangesAsync(ct);
+        return changed;
+    }
+
     public async Task<Guid> RecordGroupSettlementAsync(
         Guid householdId, Guid groupId, Guid payerId, Guid recipientId, long cents, DateTimeOffset date,
         CancellationToken ct = default)

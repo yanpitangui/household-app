@@ -66,14 +66,8 @@ public sealed class CategoryFillService(
         return new CategoryFillResult(batchId, categorized, created);
     }
 
-    public async Task<int> UndoAsync(Guid householdId, Guid batchId, CancellationToken ct = default)
-    {
-        var ids = await querySession.Query<ExpenseReadModel>()
-            .Where(e => e.HouseholdId == householdId && e.CategoryBatchId == batchId && !e.IsVoided)
-            .Select(e => e.Id)
-            .ToListAsync(ct);
-        return await expenseCommands.CategorizeAsync(householdId, ids.ToList(), categoryId: null, ct: ct);
-    }
+    public Task<int> UndoAsync(Guid householdId, Guid batchId, CancellationToken ct = default) =>
+        expenseCommands.UndoCategorizeBatchAsync(householdId, batchId, ct);
 
     private async Task<(CategoryFillPlan? Plan, IReadOnlyList<ImportError> Errors)> PlanAsync(
         Guid householdId, Guid groupId, string csv, CancellationToken ct)

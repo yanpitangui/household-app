@@ -99,6 +99,17 @@ public sealed class InstallmentPlan : AggregateRoot
         Raise(updated);
     }
 
+    /// <summary>Moves the plan (and the installments it creates from now on) to <paramref name="categoryId"/>.</summary>
+    public void Categorize(Guid? categoryId, DateTimeOffset now, Guid performedByUserId)
+    {
+        EnsureActive();
+        if (CategoryId == categoryId) return;
+        var categorized = new InstallmentPlanCategorized(
+            Guid.CreateVersion7(), now, Id, HouseholdId, categoryId, performedByUserId);
+        Apply(categorized);
+        Raise(categorized);
+    }
+
     /// <summary>Early Payoff: one Expense dated today for installments fromNumber..Count; the plan ends.</summary>
     public Expense PayEarly(
         int fromNumber, long payoffCents, string payoffDescription, DateOnly today, DateTimeOffset now,
@@ -171,6 +182,7 @@ public sealed class InstallmentPlan : AggregateRoot
         Segments = Segments.Where(s => s.FromNumber < e.Segment.FromNumber).Append(e.Segment).ToList();
     }
 
+    public void Apply(InstallmentPlanCategorized e) => CategoryId = e.CategoryId;
     public void Apply(InstallmentPlanPaidEarly e) => Status = InstallmentPlanStatus.PaidEarly;
     public void Apply(InstallmentPlanCancelled e) => Status = InstallmentPlanStatus.Cancelled;
     public void Apply(InstallmentPlanCompleted e) => Status = InstallmentPlanStatus.Completed;

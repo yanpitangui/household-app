@@ -56,6 +56,8 @@ public partial class InstallmentPlanProjection : SingleStreamProjection<Installm
         doc.Segments = doc.Segments.Where(s => s.FromNumber < e.Segment.FromNumber).Append(e.Segment).ToList();
     }
 
+    public void Apply(InstallmentPlanCategorized e, InstallmentPlanDocument doc) => doc.CategoryId = e.CategoryId;
+
     public void Apply(InstallmentPlanPaidEarly e, InstallmentPlanDocument doc)
     {
         doc.Status = InstallmentPlanStatus.PaidEarly;

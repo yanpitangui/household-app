@@ -1,0 +1,23 @@
+@using HouseholdApp.Web.Shared.Localization
+@model HouseholdApp.Web.Pages.Expenses.CategorizeMovedViewModel
+@{
+    var undoUrl = Url.Page("/Expenses/Categorize", "Undo", new { householdId = Model.HouseholdId });
+    var name = Model.Category is { } c ? $"{c.Icon} {L.CategoryName(c)}" : "";
+}
+<div class="uncategorized-row categorize-moved" id="@Model.RowId">
+    <form hx-post="@undoUrl" hx-swap="none">
+        <input type="hidden" name="batchId" value="@Model.Result.BatchId" />
+        <input type="hidden" name="movedTo" value="@Model.Category?.Id" />
+        @foreach (var prior in Model.Result.Templates)
+        {
+            <input type="hidden" name="priors" value="@HouseholdApp.Web.Pages.Expenses.CategorizeExpensesModel.Encode(prior)" />
+        }
+        <span>@L["Expenses.Categorize.Moved", Model.Result.Moved, name]</span>
+        @if (Model.Result.Templates.Count > 0)
+        {
+            <span class="uncategorized-meta">@L["Expenses.Categorize.MovedTemplates", Model.Result.Templates.Count]</span>
+        }
+        <button type="submit" class="btn btn-sm btn-link">@L["Expenses.Categorize.Undo"]</button>
+    </form>
+</div>
+<strong id="uncategorized-count" hx-swap-oob="true">@L["Expenses.Categorize.Remaining", Model.UncategorizedCount]</strong>

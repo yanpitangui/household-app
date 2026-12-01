@@ -26,6 +26,6 @@ public interface ICategoryFill
         Guid householdId, Guid groupId, string csv, IReadOnlyDictionary<string, CategoryTarget> mapping,
         CancellationToken ct = default);
 
-    /// <summary>Clears the category of every expense whose latest categorization is still this batch's.</summary>
+    /// <summary>Uncategorizes again every expense whose latest categorization is still this batch's.</summary>
     Task<int> UndoAsync(Guid householdId, Guid batchId, CancellationToken ct = default);
 }

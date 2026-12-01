@@ -10,6 +10,7 @@ using HouseholdApp.Application.Shared.Events;
 using HouseholdApp.IntegrationTests.Infrastructure;
 using Marten;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 
@@ -32,6 +33,19 @@ public sealed class ExpenseCategoryIntegrationTests(PostgresFixture db)
     private ExpenseQueryService Queries(IQuerySession session) =>
         new(session, Substitute.For<IUserQuery>(), Substitute.For<IHouseholdQueries>(), new FakeTimeProvider(Now),
             new FakeHouseholdClock(new FakeTimeProvider(Now)));
+
+    private static CategoryOrganizerService Organizer(IDocumentSession session, IQuerySession qs)
+    {
+        var clock = new FakeHouseholdClock(new FakeTimeProvider(Now));
+        return new CategoryOrganizerService(
+            qs, Commands(session),
+            new RecurringExpenseCommandService(
+                session, new FakeCurrentUser(Ana), new FakeTimeProvider(Now), Substitute.For<IEventBus>(),
+                Substitute.For<ISessionFactory>(), clock, NullLogger<RecurringExpenseCommandService>.Instance),
+            new InstallmentPlanCommandService(
+                session, new FakeCurrentUser(Ana), new FakeTimeProvider(Now), clock, Substitute.For<IEventBus>(),
+                Substitute.For<ISessionFactory>(), NullLogger<InstallmentPlanCommandService>.Instance));
+    }
 
     private async Task<(Guid Household, Guid Group, Guid Groceries, Guid Restaurants)> SeedAsync()
     {
@@ -161,23 +175,79 @@ public sealed class ExpenseCategoryIntegrationTests(PostgresFixture db)
     }
 
     [Test]
-    public async Task Uncategorized_rows_group_by_description()
+    public async Task Suggestion_falls_back_to_a_description_with_the_same_stem()
     {
         var (household, group, groceries, _) = await SeedAsync();
         await using var session = Store.LightweightSession();
-        var sut = Commands(session);
-        await RecordAsync(sut, household, group, "iFood");
-        await RecordAsync(sut, household, group, "IFOOD");
-        await RecordAsync(sut, household, group, "Uber");
-        await RecordAsync(sut, household, group, "Mercado", groceries);
+        await RecordAsync(Commands(session), household, group, "Faxina 03/10", groceries);
 
         await using var qs = Store.QuerySession();
-        var rows = await Queries(qs).ListUncategorizedAsync(household);
+        await Assert.That(await Queries(qs).SuggestCategoryAsync(household, "Faxina")).IsEqualTo(groceries);
+    }
 
-        await Assert.That(rows.Count).IsEqualTo(2);
-        await Assert.That(rows[0].Key).IsEqualTo("ifood");
-        await Assert.That(rows[0].Count).IsEqualTo(2);
-        await Assert.That(await Queries(qs).CountUncategorizedAsync(household)).IsEqualTo(3);
+    [Test]
+    public async Task Clusters_join_similar_descriptions_and_follow_the_category_filter()
+    {
+        var (household, group, groceries, restaurants) = await SeedAsync();
+        await using var session = Store.LightweightSession();
+        var sut = Commands(session);
+        await RecordAsync(sut, household, group, "EDP Abril 24", groceries);
+        await RecordAsync(sut, household, group, "Edp maio", groceries);
+        await RecordAsync(sut, household, group, "edp");
+        await RecordAsync(sut, household, group, "iFood", restaurants);
+        await RecordAsync(sut, household, group, "Uber");
+
+        await using var qs = Store.QuerySession();
+        var uncategorized = await Organizer(session, qs).ListClustersAsync(household, new CategoryClusterFilter());
+        await Assert.That(uncategorized.Select(c => c.Stem)).IsEquivalentTo(["edp", "uber"]);
+        var edp = uncategorized.Single(c => c.Stem == "edp");
+        await Assert.That(edp.Count).IsEqualTo(3);
+        await Assert.That(edp.Categories).IsEquivalentTo([new CategoryShare(groceries, 2), new CategoryShare(null, 1)]);
+
+        var inGroceries = await Organizer(session, qs).ListClustersAsync(
+            household, new CategoryClusterFilter(ClusterScope.Category, groceries));
+        await Assert.That(inGroceries.Select(c => c.Stem)).IsEquivalentTo(["edp"]);
+
+        var searched = await Organizer(session, qs).ListClustersAsync(
+            household, new CategoryClusterFilter(ClusterScope.All, Text: "FOOD"));
+        await Assert.That(searched.Select(c => c.Stem)).IsEquivalentTo(["ifood"]);
+    }
+
+    [Test]
+    public async Task Moving_a_cluster_moves_its_template_and_undo_puts_everything_back()
+    {
+        var (household, group, groceries, restaurants) = await SeedAsync();
+        await using var session = Store.LightweightSession();
+        var sut = Commands(session);
+        var categorized = await RecordAsync(sut, household, group, "Aluguel", groceries);
+        var uncategorized = await RecordAsync(sut, household, group, "Aluguel março");
+        var template = RecurringExpense.Create(
+            household, group, "Aluguel", [new FundingSource(Ana, 1000)],
+            [new Allocation(Ana, 500), new Allocation(Bia, 500)],
+            new RecurrenceSchedule(RecurrenceFrequency.Monthly, new DateOnly(2026, 12, 5), new TimeOnly(9, 0)),
+            TimeZoneInfo.Utc, catchUp: false, Now, Ana, categoryId: groceries);
+        session.Events.StartStream(template.Id, template.DomainEvents.ToArray());
+        await session.SaveChangesAsync();
+
+        await using var qs = Store.QuerySession();
+        var organizer = Organizer(session, qs);
+        var cluster = (await organizer.ListClustersAsync(household, new CategoryClusterFilter(ClusterScope.All))).Single();
+        await Assert.That(cluster.Templates.Select(t => t.Id)).IsEquivalentTo([template.Id]);
+
+        var result = await organizer.MoveAsync(
+            household, cluster.Expenses.Select(e => e.Id).ToList(),
+            [new TemplateRef(TemplateKind.Recurring, template.Id)], restaurants);
+
+        await Assert.That(result.Moved).IsEqualTo(2);
+        await Assert.That(result.Templates).IsEquivalentTo([new TemplatePrior(TemplateKind.Recurring, template.Id, groceries)]);
+        await Assert.That((await qs.LoadAsync<RecurringExpenseDocument>(template.Id))!.CategoryId).IsEqualTo(restaurants);
+
+        var restored = await organizer.UndoAsync(household, result.BatchId, restaurants, result.Templates);
+
+        await Assert.That(restored).IsEqualTo(2);
+        await Assert.That((await qs.LoadAsync<ExpenseReadModel>(categorized))!.CategoryId).IsEqualTo(groceries);
+        await Assert.That((await qs.LoadAsync<ExpenseReadModel>(uncategorized))!.CategoryId).IsNull();
+        await Assert.That((await qs.LoadAsync<RecurringExpenseDocument>(template.Id))!.CategoryId).IsEqualTo(groceries);
     }
 
     [Test]

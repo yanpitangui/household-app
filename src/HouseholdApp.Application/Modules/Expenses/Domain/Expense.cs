@@ -80,7 +80,7 @@ public sealed class Expense : AggregateRoot
         if (isVoided) throw new DomainRuleException("Errors.Expense.Voided", "A voided expense can't be changed.");
         if (currentCategoryId == categoryId) return null;
         return new ExpenseCategorized(
-            Guid.CreateVersion7(), now, expenseId, householdId, categoryId, performedByUserId, batchId);
+            Guid.CreateVersion7(), now, expenseId, householdId, categoryId, performedByUserId, batchId, currentCategoryId);
     }
 
     public static Expense Create(ExpenseRecorded e) => new()

@@ -10,6 +10,10 @@
     <a asp-page="Index" asp-route-householdId="@Model.HouseholdId" style="font-family:var(--font-body); font-size:13px; color:var(--text-muted); text-decoration:none; font-weight:500">← @L["Action.Back"]</a>
 </div>
 
+<a asp-page="Categorize" asp-route-householdId="@Model.HouseholdId" asp-route-category="all" class="uncategorized-hint">
+    @L["Expenses.Categorize.Organize"]
+</a>
+
 <div class="app-card mb-3">
     <form method="post" asp-page-handler="Create" asp-route-householdId="@Model.HouseholdId" class="category-row">
         <input name="icon" class="form-control category-icon-input" required autocomplete="off" value="🏷️"

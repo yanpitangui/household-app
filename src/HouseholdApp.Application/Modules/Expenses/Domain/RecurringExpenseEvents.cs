@@ -84,3 +84,12 @@ public sealed record RecurringExpenseResumed(
     string Description,
     DateTimeOffset NextOccurrenceAt,
     Guid PerformedByUserId) : IDomainEvent;
+
+// Only the category moves: no activity row or push, like an expense's own categorization.
+public sealed record RecurringExpenseCategorized(
+    Guid EventId,
+    DateTimeOffset OccurredAt,
+    Guid RecurringExpenseId,
+    Guid HouseholdId,
+    Guid? CategoryId,
+    Guid PerformedByUserId) : IDomainEvent;
