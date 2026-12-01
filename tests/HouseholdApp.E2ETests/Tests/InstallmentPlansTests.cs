@@ -25,10 +25,10 @@ public class InstallmentPlansTests(PlaywrightFixture pw)
     {
         await page.GotoAsync($"{appUrl}/h/{householdId}/expenses/record?group={groupId}");
         await page.FillAsync("input[name='Description']", description);
-        await page.FillAsync("input[name='Amount']", amount);
+        await page.FillMoneyAsync("input[data-money='Amount']", amount);
         await page.ClickAsync(".repeat-seg-opt[data-repeat='installments']");
         for (var i = 2; i < count; i++) await page.ClickAsync(".repeat-stepper button:has-text('+')");
-        if (downPayment is not null) await page.FillAsync("#down-field", downPayment);
+        if (downPayment is not null) await page.FillMoneyAsync("#down-field", downPayment);
         await page.FillAsync("#first-date", firstDate.ToString("yyyy-MM-dd"));
         await Assert.That(await page.Locator("#record-save-btn").InnerTextAsync()).Contains($"{count} installments");
         await page.RunAndWaitForNavigationAsync(
@@ -62,7 +62,7 @@ public class InstallmentPlansTests(PlaywrightFixture pw)
             new() { UrlFunc = IsPlanPage });
 
         await page.ClickAsync("button:has-text('Pay remaining early')");
-        await page.FillAsync("#payoff-amount", "250");
+        await page.FillMoneyAsync("#payoff-amount", "250");
         await Assert.That(await page.Locator("#payoff-discount").InnerTextAsync()).Contains("50.00");
         await page.ClickAsync("#payoff-submit");
 
@@ -154,7 +154,7 @@ public class InstallmentPlansTests(PlaywrightFixture pw)
             new() { UrlFunc = IsPlanPage });
 
         await page.ClickAsync("button:has-text('Pay remaining early')");
-        await Assert.That(await page.InputValueAsync("#payoff-amount")).IsEqualTo("1000.00");
+        await Assert.That(await page.InputValueAsync("#payoff-sheet input[name='amount']")).IsEqualTo("1000.00");
         await page.ClickAsync("#payoff-submit");
         await page.Locator(".plan-status:has-text('Paid early')").WaitForAsync();
 
@@ -176,10 +176,10 @@ public class InstallmentPlansTests(PlaywrightFixture pw)
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         await page.GotoAsync($"{pw.AppUrl}/h/{householdId}/expenses/record?group={car}");
         await page.FillAsync("input[name='Description']", "Car repair with a long description");
-        await page.FillAsync("input[name='Amount']", "1500");
+        await page.FillMoneyAsync("input[data-money='Amount']", "1500");
         await page.ClickAsync(".repeat-seg-opt[data-repeat='installments']");
         for (var i = 2; i < 5; i++) await page.ClickAsync(".repeat-stepper button:has-text('+')");
-        await page.FillAsync("#down-field", "500");
+        await page.FillMoneyAsync("#down-field", "500");
         await AssertFitsPhoneAsync(page, "record-installments");
 
         await RecordPlanAsync(page, pw.AppUrl, householdId, car, "Car repair with a long description", "1500", 5,

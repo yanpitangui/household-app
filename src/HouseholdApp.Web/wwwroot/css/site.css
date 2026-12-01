@@ -822,6 +822,15 @@ textarea.form-control { resize: vertical; }
     color: #f87171;
 }
 
+.record-meta-row .field-error {
+    margin: 4px 0 0;
+}
+
+select.is-invalid + .app-select .app-select-toggle,
+select.input-validation-error + .app-select .app-select-toggle {
+    border-color: #f87171;
+}
+
 /* ── Responsive show/hide ─────────────────────── */
 .mobile-only { display: block; }
 .desktop-only { display: none; }

@@ -152,6 +152,7 @@ public class RecordExpenseModel(
         await UpdateRecurringCatchUpCountAsync();
 
         await LoadLookups();
+        if (GroupId == Guid.Empty && Groups.Count == 1) GroupId = Groups[0].Id;
         return Page();
     }
 
@@ -162,6 +163,13 @@ public class RecordExpenseModel(
         if (RecurringId.HasValue && await LoadEditableRecurringExpenseAsync() is { } ended) return ended;
         if (PlanId.HasValue && await LoadEditablePlanAsync() is { } endedPlan) return endedPlan;
         await UpdateRecurringCatchUpCountAsync();
+
+        // An unpicked group posts an empty value; the picker shows a prompt for it in place of the binding error.
+        if (ModelState[nameof(GroupId)] is { AttemptedValue: "" } groupEntry)
+        {
+            groupEntry.Errors.Clear();
+            groupEntry.Errors.Add(Loc["Expenses.Error.SelectGroup"].Value);
+        }
 
         if (!ModelState.IsValid)
         {
@@ -231,11 +239,7 @@ public class RecordExpenseModel(
         if (Repeat == "recurring" && !ExpenseId.HasValue && !PlanId.HasValue)
         {
             await LoadLookups();
-            if (Groups.All(g => g.Id != GroupId))
-            {
-                ModelState.AddModelError("", Loc["Expenses.Group.Gone"].Value);
-                return Page();
-            }
+            if (GroupMissing()) return Page();
 
             var schedule = new RecurrenceSchedule(RecurringFrequency, RecurringFirstDate ?? Date, RecurringTime);
             try
@@ -282,11 +286,7 @@ public class RecordExpenseModel(
         if (Repeat == "installments" && !ExpenseId.HasValue)
         {
             await LoadLookups();
-            if (Groups.All(g => g.Id != GroupId))
-            {
-                ModelState.AddModelError("", Loc["Expenses.Group.Gone"].Value);
-                return Page();
-            }
+            if (GroupMissing()) return Page();
 
             // Total mode: the form amount is the plan total. Per-installment mode: the form holds one installment,
             // so the total is amount x count plus the down payment.
@@ -337,11 +337,7 @@ public class RecordExpenseModel(
         }
 
         await LoadLookups();
-        if (Groups.All(g => g.Id != GroupId))
-        {
-            ModelState.AddModelError("", Loc["Expenses.Group.Gone"].Value);
-            return Page();
-        }
+        if (GroupMissing()) return Page();
 
         try
         {
@@ -420,6 +416,19 @@ public class RecordExpenseModel(
         SetEditingPlan(plan);
         Amount = plan.Summary.RemainingCents / 100m;
         return null;
+    }
+
+    // An unpicked group gets its own message beside the picker; a picked group that no longer lists was deleted meanwhile.
+    private bool GroupMissing()
+    {
+        if (GroupId == Guid.Empty)
+        {
+            ModelState.AddModelError(nameof(GroupId), Loc["Expenses.Error.SelectGroup"].Value);
+            return true;
+        }
+        if (Groups.Any(g => g.Id == GroupId)) return false;
+        ModelState.AddModelError("", Loc["Expenses.Group.Gone"].Value);
+        return true;
     }
 
     private async Task LoadLookups()

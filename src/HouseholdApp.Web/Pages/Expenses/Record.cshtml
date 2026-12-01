@@ -64,9 +64,10 @@
 
         <div class="record-amount-row">
             <span class="record-amount-currency">@currencySymbol</span>
-            <input id="amount-input" name="Amount" type="number" inputmode="decimal" step="0.01" min="0.01"
+            <input id="amount-input" type="text" inputmode="numeric" autocomplete="off" data-money="Amount"
                    class="record-amount-input" placeholder="@moneyPlaceholder"
-                   value="@NumberInput.Value(Model.Amount)" readonly="@(Model.EditingPlan is not null)" />
+                   value="@NumberInput.Money(Model.Amount)" readonly="@(Model.EditingPlan is not null)" />
+            <input type="hidden" name="Amount" value="@NumberInput.Value(Model.Amount)" />
         </div>
         <span asp-validation-for="Amount" class="field-error"></span>
 
@@ -104,8 +105,8 @@
                 </div>
                 <div class="repeat-row">
                     <span>@L["Expenses.Repeat.DownPayment"]</span>
-                    <input type="number" inputmode="decimal" id="down-field" class="form-control repeat-money" step="0.01" min="0"
-                           placeholder="@moneyPlaceholder" value="@NumberInput.Value(Model.DownPayment)" oninput="onDownInput()" />
+                    <input type="text" inputmode="numeric" autocomplete="off" data-money="" id="down-field" class="form-control repeat-money"
+                           placeholder="@moneyPlaceholder" value="@NumberInput.Money(Model.DownPayment)" oninput="onDownInput()" />
                 </div>
                 <div class="repeat-hint">@L["Expenses.Repeat.DownPaymentHint"]</div>
                 <div class="repeat-row">
@@ -157,13 +158,15 @@
                        onchange="document.getElementById('date-display').textContent = new Date(this.value + 'T12:00').toLocaleDateString()">
             </div>
             <div style="flex:1">
-                <select asp-for="GroupId" class="form-select" id="group-select">
+                <select asp-for="GroupId" class="form-select" id="group-select" aria-describedby="group-error" required>
                     <option value="">@L["Expenses.SelectGroup"]</option>
                     @foreach (var g in Model.Groups)
                     {
                         <option value="@g.Id">@g.Name</option>
                     }
                 </select>
+                <span asp-validation-for="GroupId" id="group-error" class="field-error"
+                      data-message="@L["Expenses.Error.SelectGroup"]"></span>
             </div>
         </div>
         }
@@ -255,7 +258,7 @@
 
                 <div class="split-input" data-for="exact" style="display:none;align-items:center">
                     <span class="split-input-prefix">@currencySymbol</span>
-                    <input type="text" inputmode="decimal" class="split-money-inp exact-inp"
+                    <input type="text" inputmode="numeric" autocomplete="off" data-money="" class="split-money-inp exact-inp"
                            placeholder="@moneyPlaceholder" oninput="updateSummaryBar()">
                 </div>
 
@@ -273,7 +276,7 @@
 
                 <div class="split-input" data-for="adjust" style="display:none;align-items:center">
                     <span class="split-input-prefix">+</span>
-                    <input type="text" inputmode="decimal" class="split-money-inp adjust-inp"
+                    <input type="text" inputmode="numeric" autocomplete="off" data-money="" class="split-money-inp adjust-inp"
                            placeholder="@moneyPlaceholder" oninput="updateSummaryBar()">
                 </div>
             </div>
@@ -296,7 +299,7 @@
 (function () {
     const meta = JSON.parse(document.getElementById('mode-meta').textContent);
     const currencySymbol = @Json.Serialize(currencySymbol);
-    const decimalSeparator = @Json.Serialize(CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator);
+    const moneyInput = window.householdApp.money;
     let currentMode = 'equal';
     let payerName = document.getElementById('payer-name-el')?.textContent ?? '';
 
@@ -357,16 +360,15 @@
     };
 
     function totalCents() {
-        const v = parseFloat((document.getElementById('amount-input')?.value ?? '0').replace(',', '.')) || 0;
-        return Math.round(v * 100);
+        return moneyInput.toCents(document.getElementById('amount-input')?.value);
     }
 
     function parseMoneyCents(str) {
-        return Math.round(parseFloat((str || '0').replace(',', '.')) * 100) || 0;
+        return moneyInput.toCents(str);
     }
 
     function centsToDisplay(c) {
-        return (c / 100).toFixed(2).replace('.', decimalSeparator);
+        return moneyInput.format(c);
     }
 
     function moneyText(c) {
@@ -720,6 +722,26 @@
     [recurringFrequency, recurringFirstDate, recurringTime].filter(Boolean).forEach(input => input.addEventListener('change', renderRecurringPreview));
     document.getElementById('amount-input')?.addEventListener('input', renderRecurringPreview);
 
+    const groupSelect = document.getElementById('group-select');
+    const groupError = document.getElementById('group-error');
+    groupSelect?.addEventListener('change', () => {
+        if (!groupSelect.value) return;
+        groupError.textContent = '';
+        groupSelect.classList.remove('is-invalid', 'input-validation-error');
+    });
+
+    // The browser and boosted htmx submits both run constraint validation, which raises 'invalid' on the
+    // required picker; the message goes beside it in place of the native bubble.
+    groupSelect?.addEventListener('invalid', (e) => {
+        e.preventDefault();
+        groupError.textContent = groupError.dataset.message;
+        groupSelect.classList.add('is-invalid');
+        // site.js renders the visible picker right after the hidden native select.
+        const picker = groupSelect.nextElementSibling?.querySelector('.app-select-toggle') ?? groupSelect;
+        picker.focus();
+        picker.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
+
     document.getElementById('record-form')?.addEventListener('submit', function () {
         const container = document.getElementById('allocation-inputs');
         container.innerHTML = '';
@@ -754,7 +776,7 @@
         seed.allocations.forEach(a => {
             const row = document.querySelector(`.split-member-row[data-user-id="${a.userId}"]`);
             const input = row?.querySelector('.exact-inp');
-            if (input) input.value = centsToDisplay(a.cents);
+            if (input) input.value = a.cents ? moneyInput.format(a.cents) : '';
         });
         updateSummaryBar();
     } else {

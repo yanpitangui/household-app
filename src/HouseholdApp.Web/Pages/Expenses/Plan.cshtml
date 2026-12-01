@@ -79,9 +79,10 @@
             <p class="app-sheet-sub">@L["Expenses.Plan.PayEarlySub", range]</p>
             <div class="record-amount-row">
                 <span class="record-amount-currency">@currencySymbol</span>
-                <input id="payoff-amount" name="amount" type="number" inputmode="decimal" step="0.01" min="0.01" required
-                       max="@NumberInput.Value(s.RemainingCents / 100m)" value="@NumberInput.Value(s.RemainingCents / 100m)"
+                <input id="payoff-amount" type="text" inputmode="numeric" autocomplete="off" data-money="amount" required
+                       value="@NumberInput.Money(s.RemainingCents / 100m)"
                        class="record-amount-input" data-remaining="@s.RemainingCents" />
+                <input type="hidden" name="amount" value="@NumberInput.Value(s.RemainingCents / 100m)" />
             </div>
             <div class="app-sheet-date">@L["Expenses.Date"]: @Model.Today.ToString("dd MMM yyyy", CultureInfo.CurrentCulture)</div>
             <div class="app-sheet-shares" id="payoff-shares">
@@ -156,7 +157,7 @@
         return parts.map(p => p.cents);
     }
     function update() {
-        const cents = Math.round((parseFloat(input.value.replace(',', '.')) || 0) * 100);
+        const cents = window.householdApp.money.toCents(input.value);
         const discount = remaining - cents;
         out.textContent = discount > 0 ? out.dataset.template.replace('{0}', fmt(discount)) : '';
         const shares = distribute(Math.max(cents, 0));

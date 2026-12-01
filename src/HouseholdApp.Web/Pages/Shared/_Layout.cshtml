@@ -12,6 +12,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - Household</title>
+    <meta name="money-format" data-decimal="@System.Globalization.CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator" data-group="@System.Globalization.CultureInfo.CurrentCulture.NumberFormat.NumberGroupSeparator" />
     <meta name="request-verification-token" content="@_antiforgery.GetAndStoreTokens(Context).RequestToken" />
     <link rel="manifest" href="/manifest.json" />
     <meta name="theme-color" content="#110e0c" />
@@ -229,6 +230,7 @@
 </dialog>
 
 <script src="~/js/site.js" asp-append-version="true"></script>
+<script src="~/js/money-input.js" asp-append-version="true"></script>
 <script>
     if (typeof initAppSelects === 'function') initAppSelects();
     if (typeof initToasts === 'function') { initToasts(); htmx.on('htmx:afterSettle', function () { initToasts(); }); }

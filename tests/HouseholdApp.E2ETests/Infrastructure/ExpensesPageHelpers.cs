@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
@@ -45,13 +46,17 @@ public static class ExpensesPageHelpers
         return Guid.Parse(new Uri(page.Url).Segments[^1]);
     }
 
+    /// <summary>Fills a cents-first money field (money-input.js) with <paramref name="amount"/> in reais, e.g. "100" or "12.34".</summary>
+    public static Task FillMoneyAsync(this IPage page, string selector, string amount) =>
+        page.FillAsync(selector, decimal.Parse(amount, CultureInfo.InvariantCulture).ToString("0.00", CultureInfo.InvariantCulture));
+
     /// <summary>Records <paramref name="amount"/> paid by the page's user, split equally, in the group; lands on its page.</summary>
     public static async Task RecordEqualSplitAsync(
         this IPage page, string appUrl, Guid householdId, Guid groupId, string description, string amount)
     {
         await page.GotoAsync($"{appUrl}/h/{householdId}/expenses/record?group={groupId}");
         await page.FillAsync("input[name='Description']", description);
-        await page.FillAsync("input[name='Amount']", amount);
+        await page.FillMoneyAsync("input[data-money='Amount']", amount);
         await page.ResetSseCountAsync();
         await page.RunAndWaitForNavigationAsync(
             () => page.ClickAsync("button[type='submit']:has-text('Record')"),

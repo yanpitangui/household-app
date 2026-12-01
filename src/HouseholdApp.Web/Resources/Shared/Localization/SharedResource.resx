@@ -419,6 +419,7 @@
   <data name="Expenses.Group.More"><value>More actions</value></data>
   <data name="Expenses.Group.Delete"><value>Delete group</value></data>
   <data name="Expenses.Group.AddTo"><value>Add to {0}</value></data>
+  <data name="Expenses.Error.SelectGroup"><value>Select a group.</value></data>
   <data name="Expenses.Group.Gone"><value>This group was deleted.</value></data>
 <data name="Expenses.Group.NotFound"><value>Group not found.</value></data>
   <data name="Expenses.Record.NoGroups"><value>Create a group first.</value></data>

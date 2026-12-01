@@ -23,7 +23,7 @@ public class ExpenseGroupsTests(PlaywrightFixture pw)
 
         await partnerPage.GotoAsync($"{pw.AppUrl}/h/{householdId}/expenses/settle");
         await Assert.That(await partnerPage.Locator("input[name='Amount']").InputValueAsync()).IsEqualTo("70.00");
-        await partnerPage.FillAsync("input[name='Amount']", "40");
+        await partnerPage.FillMoneyAsync("input[data-money='Amount']", "40");
         await partnerPage.Locator(".settle-breakdown-summary:has-text('30.00')").WaitForAsync();
         await Assert.That(await partnerPage.Locator(".settle-breakdown-row").CountAsync()).IsEqualTo(2);
 
@@ -90,7 +90,7 @@ public class ExpenseGroupsTests(PlaywrightFixture pw)
 
         var partnerPage = await partnerCtx.NewTrackedPageAsync();
         await partnerPage.GotoAsync($"{pw.AppUrl}/h/{householdId}/expenses/settle");
-        await partnerPage.FillAsync("input[name='Amount']", "150");
+        await partnerPage.FillMoneyAsync("input[data-money='Amount']", "150");
         await partnerPage.Locator(".settle-breakdown-error").WaitForAsync();
         await partnerPage.ClickAsync("button[type='submit']:has-text('Record Settlement')");
 
@@ -197,7 +197,7 @@ public class ExpenseGroupsTests(PlaywrightFixture pw)
         await partnerPage.RecordEqualSplitAsync(pw.AppUrl, householdId, home, "Groceries", "60");
 
         await partnerPage.GotoAsync($"{pw.AppUrl}/h/{householdId}/expenses/settle");
-        await partnerPage.FillAsync("input[name='Amount']", "40");
+        await partnerPage.FillMoneyAsync("input[data-money='Amount']", "40");
         await partnerPage.Locator(".settle-breakdown-summary:has-text('30.00')").WaitForAsync();
         await partnerPage.RunAndWaitForNavigationAsync(
             () => partnerPage.ClickAsync("button[type='submit']:has-text('Record Settlement')"),
@@ -221,7 +221,7 @@ public class ExpenseGroupsTests(PlaywrightFixture pw)
 
         var partnerPage = await partnerCtx.NewTrackedPageAsync();
         await partnerPage.GotoAsync($"{pw.AppUrl}/h/{householdId}/expenses/settle?group={trip}");
-        await partnerPage.Locator("input[name='Amount']").WaitForAsync();
+        await partnerPage.Locator("input[data-money='Amount']").WaitForAsync();
         await partnerPage.RunAndWaitForNavigationAsync(
             () => partnerPage.ClickAsync("button[type='submit']:has-text('Record Settlement')"),
             new() { UrlFunc = url => ExpensesPageHelpers.IsGroupPage(url, trip) });
@@ -265,7 +265,7 @@ public class ExpenseGroupsTests(PlaywrightFixture pw)
 
         var partnerPage = await partnerCtx.NewTrackedPageAsync();
         await partnerPage.GotoAsync($"{pw.AppUrl}/h/{householdId}/expenses/settle?group={trip}");
-        await partnerPage.Locator("input[name='Amount']").WaitForAsync();
+        await partnerPage.Locator("input[data-money='Amount']").WaitForAsync();
         await partnerPage.RunAndWaitForNavigationAsync(
             () => partnerPage.ClickAsync("button[type='submit']:has-text('Record Settlement')"),
             new() { UrlFunc = url => ExpensesPageHelpers.IsGroupPage(url, trip) });

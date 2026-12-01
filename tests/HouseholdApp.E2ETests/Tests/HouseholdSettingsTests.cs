@@ -117,7 +117,7 @@ public class HouseholdSettingsTests(PlaywrightFixture pw)
         var groupId = await page.CreateGroupAsync(pw.AppUrl, id, "Home");
         await page.GotoAsync($"{pw.AppUrl}/h/{id}/expenses/record?group={groupId}&repeat=recurring");
         await page.FillAsync("input[name='Description']", "Rent");
-        await page.FillAsync("input[name='Amount']", "900");
+        await page.FillMoneyAsync("input[data-money='Amount']", "900");
         await page.SelectOptionAsync("#RecurringFrequency", "Monthly");
         await page.FillAsync("#RecurringFirstDate", DateTime.UtcNow.AddDays(3).ToString("yyyy-MM-dd"));
         await page.FillAsync("#RecurringTime", "12:00");

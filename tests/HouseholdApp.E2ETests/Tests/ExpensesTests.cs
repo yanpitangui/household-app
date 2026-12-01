@@ -99,7 +99,7 @@ public class ExpensesTests(PlaywrightFixture pw)
 
         // Fill the form — payer is the current user (first/only member)
         await page.FillAsync("input[name='Description']", "Test Groceries");
-        await page.FillAsync("input[name='Amount']", "100");
+        await page.FillMoneyAsync("input[data-money='Amount']", "100");
 
         // Submit
         await page.RunAndWaitForNavigationAsync(
@@ -126,7 +126,7 @@ public class ExpensesTests(PlaywrightFixture pw)
         // Record the original expense
         await page.GotoAsync($"{pw.AppUrl}/h/{householdId}/expenses/record?group={groupId}");
         await page.FillAsync("input[name='Description']", "Test Groceries");
-        await page.FillAsync("input[name='Amount']", "100");
+        await page.FillMoneyAsync("input[data-money='Amount']", "100");
         await page.RunAndWaitForNavigationAsync(
             () => page.ClickAsync("button[type='submit']:has-text('Record')"),
             new() { UrlFunc = url => ExpensesPageHelpers.IsGroupPage(url) });
@@ -143,7 +143,7 @@ public class ExpensesTests(PlaywrightFixture pw)
 
         // Change description and amount, then save
         await page.FillAsync("input[name='Description']", "Test Groceries Updated");
-        await page.FillAsync("input[name='Amount']", "150");
+        await page.FillMoneyAsync("input[data-money='Amount']", "150");
         await page.RunAndWaitForNavigationAsync(
             () => page.ClickAsync("button[type='submit']:has-text('Save')"),
             new() { UrlFunc = url => ExpensesPageHelpers.IsGroupPage(url) });
@@ -217,7 +217,7 @@ public class ExpensesTests(PlaywrightFixture pw)
 
         await page.GotoAsync($"{pw.AppUrl}/h/{householdId}/expenses/record?group={groupId}");
         await page.FillAsync("input[name='Description']", "Decimal check");
-        await page.FillAsync("input[name='Amount']", "12.34");
+        await page.FillMoneyAsync("input[data-money='Amount']", "12.34");
         await page.RunAndWaitForNavigationAsync(
             () => page.ClickAsync("button[type='submit']:has-text('Registrar')"),
             new() { UrlFunc = url => ExpensesPageHelpers.IsGroupPage(url) });
@@ -232,6 +232,62 @@ public class ExpensesTests(PlaywrightFixture pw)
             () => page.Locator("a.btn:has-text('Editar')").ClickAsync(),
             new() { UrlFunc = url => url.Contains("/expenses/record") && url.Contains("expenseId") });
         await Assert.That(await page.Locator("input[name='Amount']").InputValueAsync()).IsEqualTo("12.34");
+        await Assert.That(await page.Locator("#amount-input").InputValueAsync()).IsEqualTo("12,34");
+    }
+
+    [Test]
+    public async Task Money_field_fills_cents_first_and_reads_pasted_amounts()
+    {
+        await using var ctx = await pw.NewAuthenticatedContextAsync();
+        var householdId = await pw.CreateHouseholdAsync(ctx, $"Exp HH {Guid.NewGuid().ToString("N")[..8]}");
+        var page = await ctx.NewPageAsync();
+        var groupId = await page.CreateGroupAsync(pw.AppUrl, householdId, "Home");
+        await page.GotoAsync($"{pw.AppUrl}/h/{householdId}/expenses/record?group={groupId}");
+
+        var amount = page.Locator("#amount-input");
+        await amount.PressSequentiallyAsync("125000");
+        await Assert.That(await amount.InputValueAsync()).IsEqualTo("1,250.00");
+        await Assert.That(await page.Locator("input[name='Amount']").InputValueAsync()).IsEqualTo("1250.00");
+
+        await amount.PressAsync("Backspace");
+        await Assert.That(await amount.InputValueAsync()).IsEqualTo("125.00");
+
+        await amount.EvaluateAsync("""
+            (el, text) => {
+                const data = new DataTransfer();
+                data.setData('text', text);
+                el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+            }
+            """, "R$ 1.234,56");
+        await Assert.That(await amount.InputValueAsync()).IsEqualTo("1,234.56");
+        await Assert.That(await page.Locator("input[name='Amount']").InputValueAsync()).IsEqualTo("1234.56");
+    }
+
+    [Test]
+    public async Task Record_form_asks_for_a_group_beside_the_picker()
+    {
+        await using var ctx = await pw.NewAuthenticatedContextAsync();
+        var householdId = await pw.CreateHouseholdAsync(ctx, $"Exp HH {Guid.NewGuid().ToString("N")[..8]}");
+        var page = await ctx.NewPageAsync();
+
+        // A new household holds just its default group, which the form picks. The FAB is a boosted link,
+        // so the form submits through htmx.
+        await page.GotoAsync($"{pw.AppUrl}/h/{householdId}/expenses");
+        await page.ClickAsync(".expenses-fab-btn");
+        var picker = page.Locator("#group-select");
+        await picker.WaitForAsync(new() { State = WaitForSelectorState.Attached });
+        await Assert.That(await page.Locator("#group-select option").CountAsync()).IsEqualTo(2);
+        await Assert.That(await picker.InputValueAsync()).IsNotEqualTo("");
+
+        await picker.EvaluateAsync("el => { el.value = ''; el.dispatchEvent(new Event('change', { bubbles: true })); }");
+        await page.FillAsync("input[name='Description']", "No group yet");
+        await page.FillMoneyAsync("input[data-money='Amount']", "10");
+        var posts = 0;
+        page.Request += (_, r) => { if (r.Method == "POST" && r.Url.Contains("/expenses/record", StringComparison.OrdinalIgnoreCase)) posts++; };
+        await page.ClickAsync("button[type='submit']:has-text('Record')");
+
+        await Assert.That(await page.Locator("#group-error").InnerTextAsync()).IsEqualTo("Select a group.");
+        await Assert.That(posts).IsEqualTo(0);
     }
 
     [Test]
@@ -341,7 +397,7 @@ public class ExpensesTests(PlaywrightFixture pw)
         var partnerPage = await partnerCtx.NewPageAsync();
         await partnerPage.GotoAsync($"{pw.AppUrl}/h/{householdId}/expenses/record?group={groupId}");
         await partnerPage.FillAsync("input[name='Description']", "Partner taxi");
-        await partnerPage.FillAsync("input[name='Amount']", "40");
+        await partnerPage.FillMoneyAsync("input[data-money='Amount']", "40");
         await partnerPage.RunAndWaitForNavigationAsync(
             () => partnerPage.ClickAsync("button[type='submit']:has-text('Record')"),
             new() { UrlFunc = url => ExpensesPageHelpers.IsGroupPage(url) });

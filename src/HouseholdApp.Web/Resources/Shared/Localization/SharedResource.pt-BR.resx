@@ -419,6 +419,7 @@
   <data name="Expenses.Group.More"><value>Mais ações</value></data>
   <data name="Expenses.Group.Delete"><value>Excluir grupo</value></data>
   <data name="Expenses.Group.AddTo"><value>Adicionar em {0}</value></data>
+  <data name="Expenses.Error.SelectGroup"><value>Selecione um grupo.</value></data>
   <data name="Expenses.Group.Gone"><value>Este grupo foi excluído.</value></data>
 <data name="Expenses.Group.NotFound"><value>Grupo não encontrado.</value></data>
   <data name="Expenses.Record.NoGroups"><value>Crie um grupo primeiro.</value></data>
