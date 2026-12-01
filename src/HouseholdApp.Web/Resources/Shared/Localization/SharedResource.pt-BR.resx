@@ -1235,4 +1235,52 @@
   <data name="Reports.Csv.PaidBy" xml:space="preserve">
     <value>Pago por</value>
   </data>
+  <data name="Insights.Ytd" xml:space="preserve">
+    <value>{0} até agora vs ano passado</value>
+  </data>
+  <data name="Insights.Ytd.Summary" xml:space="preserve">
+    <value>{0} até agora; até esta data em {2}: {1}.</value>
+  </data>
+  <data name="Insights.Tree" xml:space="preserve">
+    <value>Para onde foi</value>
+  </data>
+  <data name="Insights.Tree.Hint" xml:space="preserve">
+    <value>Toque em uma categoria para ver as descrições; a barra abaixo volta.</value>
+  </data>
+  <data name="Insights.Prices" xml:space="preserve">
+    <value>Preços que mudaram</value>
+  </data>
+  <data name="Insights.Prices.Hint" xml:space="preserve">
+    <value>Despesas repetidas nos últimos 12 meses: média antiga → média recente. 🔁 indica valores recorrentes alterados.</value>
+  </data>
+  <data name="Insights.BetweenMembers" xml:space="preserve">
+    <value>Entre os membros</value>
+  </data>
+  <data name="Insights.Flows" xml:space="preserve">
+    <value>Quem pagou o quê</value>
+  </data>
+  <data name="Insights.Balance" xml:space="preserve">
+    <value>Seu saldo ao longo do tempo</value>
+  </data>
+  <data name="Insights.Balance.Hint" xml:space="preserve">
+    <value>acima da linha te devem, abaixo você deve.</value>
+  </data>
+  <data name="Insights.Balance.Owed" xml:space="preserve">
+    <value>Te devem {0}</value>
+  </data>
+  <data name="Insights.Balance.Owe" xml:space="preserve">
+    <value>Você deve {0}</value>
+  </data>
+  <data name="Insights.Balance.Even" xml:space="preserve">
+    <value>Tudo acertado</value>
+  </data>
+  <data name="Insights.Settlements" xml:space="preserve">
+    <value>Acertos por mês</value>
+  </data>
+  <data name="Insights.Settlements.Paid" xml:space="preserve">
+    <value>Você pagou</value>
+  </data>
+  <data name="Insights.Settlements.Received" xml:space="preserve">
+    <value>Você recebeu</value>
+  </data>
 </root>

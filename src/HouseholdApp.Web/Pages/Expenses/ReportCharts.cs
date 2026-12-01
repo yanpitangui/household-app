@@ -18,7 +18,8 @@ public sealed record ChartSpec(
     IReadOnlyList<IReadOnlyList<string>> Tooltips,
     IReadOnlyList<string?>? Clicks = null,
     string? ClickTarget = null,
-    bool MoneyAxis = false)
+    bool MoneyAxis = false,
+    bool NameValueTooltip = false)
 {
     private static readonly JsonSerializerOptions Json = new()
     {

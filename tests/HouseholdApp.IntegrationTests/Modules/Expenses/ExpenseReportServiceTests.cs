@@ -128,4 +128,36 @@ public sealed class ExpenseReportServiceTests(PostgresFixture db)
         await Assert.That(report.MonthlyFixedCents).IsEqualTo(200000 + 10000);
         await Assert.That(mine.NextTwelveMonthsCents).IsEqualTo(report.NextTwelveMonthsCents / 2);
     }
+
+    [Test]
+    public async Task Insights_list_recurring_amount_changes_and_replay_the_balance_with_settlements()
+    {
+        var household = Guid.NewGuid();
+        var home = Guid.NewGuid();
+        await ExpenseTestData.SeedGroupAsync(Store, household, home, "Home");
+        var today = DateOnly.FromDateTime(Now.UtcDateTime);
+        await using var session = Store.LightweightSession();
+
+        var netflix = RecurringExpense.Create(household, home, "Netflix", [new FundingSource(Ana, 3990)], [new Allocation(Ana, 3990)],
+            new RecurrenceSchedule(RecurrenceFrequency.Monthly, today.AddDays(3), new TimeOnly(12, 0)), TimeZoneInfo.Utc,
+            catchUp: false, Now.AddDays(-30), Ana);
+        session.Events.StartStream(netflix.Id, netflix.DomainEvents.ToArray());
+        netflix.ClearEvents();
+        netflix.Update("Netflix", [new FundingSource(Ana, 5590)], [new Allocation(Ana, 5590)], netflix.Schedule, TimeZoneInfo.Utc,
+            Now.AddDays(-2), Ana, null);
+        session.Events.Append(netflix.Id, netflix.DomainEvents.ToArray());
+        await session.SaveChangesAsync();
+
+        var commands = Commands(session);
+        await RecordAsync(commands, household, home, "Dinner", "2026-11-02", 500, 500);
+        await commands.RecordGroupSettlementAsync(household, home, Bia, Ana, 300, Now);
+
+        await using var qs = Store.QuerySession();
+        var insights = await Sut(qs).GetInsightsAsync(household, Ana, Nov, ReportPerspective.Household);
+
+        await Assert.That(insights.RecurringChanges.Single()).IsEqualTo(
+            new RecurringPriceChange(netflix.Id, "Netflix", today.AddDays(-2), 3990, 5590));
+        await Assert.That(insights.Balance[^1].Cents).IsEqualTo(500 - 300);
+        await Assert.That(insights.Settlements[^1].ReceivedCents).IsEqualTo(300);
+    }
 }

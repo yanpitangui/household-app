@@ -71,7 +71,20 @@ public sealed record CommitmentsReport(
     public long YearlyRecurringCents => Recurring.Where(r => !r.IsPaused).Sum(r => r.YearlyCents);
 }
 
-public sealed record InsightsReport(InsightsTotals Totals, IReadOnlyDictionary<Guid, ExpenseCategoryDto> Categories);
+public sealed record InsightsReport(
+    InsightsTotals Totals,
+    IReadOnlyDictionary<Guid, ExpenseCategoryDto> Categories,
+    YearToDate Ytd,
+    IReadOnlyList<PriceTrend> PriceTrends,
+    IReadOnlyList<RecurringPriceChange> RecurringChanges,
+    IReadOnlyList<TreeBranch> Tree,
+    IReadOnlyList<PayerFlow> Flows,
+    IReadOnlyList<BalancePoint> Balance,
+    IReadOnlyList<SettlementMonth> Settlements,
+    IReadOnlyDictionary<Guid, string> MemberNames);
+
+/// <summary>A recurring template whose amount was edited; amounts are the template's full cost.</summary>
+public sealed record RecurringPriceChange(Guid TemplateId, string Description, DateOnly Date, long OldCents, long NewCents);
 
 /// <summary>One CSV line: the expense's full cost, the viewer's share and who paid.</summary>
 public sealed record ExportRow(

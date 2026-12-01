@@ -9,6 +9,9 @@
     var categories = Model.Insights.Categories;
     var locale = CultureInfo.CurrentCulture.Name;
     var hasSpending = t.Days.Any(d => d.Cents > 0);
+    var insights = Model.Insights;
+    var currency = CultureInfo.CurrentCulture.NumberFormat.CurrencySymbol;
+    string Change(decimal c) => c.ToString("+0%;−0%;0%", CultureInfo.CurrentCulture);
     string CategoryName(Guid id) => categories.GetValueOrDefault(id) is { } c ? $"{c.Icon} {L.CategoryName(c)}" : "?";
 }
 
@@ -76,6 +79,19 @@
     </section>
 }
 
+@if (insights.Ytd.ThisYear.Any(v => v > 0) || insights.Ytd.LastYear.Any(v => v > 0))
+{
+    var ytd = insights.Ytd;
+    <section class="app-card report-card" aria-labelledby="insight-ytd-title">
+        <h2 class="report-card-title" id="insight-ytd-title">@L["Insights.Ytd", ytd.Year]</h2>
+        <p class="report-hint" id="insight-ytd-summary" style="margin:0 0 6px">
+            @L["Insights.Ytd.Summary", ReportCharts.Money(ytd.ThisYearCents), ReportCharts.Money(ytd.LastYearSameDayCents), ytd.Year - 1]
+        </p>
+        <div class="report-chart" style="height:220px" data-locale="@locale"
+             data-chart="@InsightCharts.Ytd(ytd, L).ToJson()" role="img" aria-label="@L["Insights.Ytd", ytd.Year]"></div>
+    </section>
+}
+
 <section class="app-card report-card" aria-labelledby="insight-overtime-title">
     <h2 class="report-card-title" id="insight-overtime-title">@L["Insights.OverTime"]</h2>
     @if (t.OverTime.Series.Count == 0)
@@ -88,6 +104,16 @@
              data-chart="@InsightCharts.OverTime(t.OverTime, categories, L).ToJson()" role="img" aria-label="@L["Insights.OverTime"]"></div>
     }
 </section>
+
+@if (insights.Tree.Count > 0)
+{
+    <section class="app-card report-card" aria-labelledby="insight-tree-title">
+        <h2 class="report-card-title" id="insight-tree-title">@L["Insights.Tree"]</h2>
+        <div class="report-chart" style="height:320px" data-locale="@locale" data-currency="@currency"
+             data-chart="@InsightCharts.Tree(insights.Tree, categories, L).ToJson()" role="img" aria-label="@L["Insights.Tree"]"></div>
+        <p class="report-hint">@L["Insights.Tree.Hint"]</p>
+    </section>
+}
 
 <section class="app-card report-card" aria-labelledby="insight-top-title">
     <h2 class="report-card-title" id="insight-top-title">@L["Insights.Top"]</h2>
@@ -111,6 +137,35 @@
     }
 </section>
 
+@if (insights.PriceTrends.Count > 0 || insights.RecurringChanges.Count > 0)
+{
+    <section class="app-card report-card" aria-labelledby="insight-prices-title">
+        <h2 class="report-card-title" id="insight-prices-title">@L["Insights.Prices"]</h2>
+        <p class="report-hint" style="margin:0 0 6px">@L["Insights.Prices.Hint"]</p>
+        <table class="insight-table" id="insight-prices">
+            <tbody>
+                @foreach (var p in insights.PriceTrends)
+                {
+                    <tr>
+                        <td>@p.Description <span class="report-hint">×@p.Count</span></td>
+                        <td class="num">@ReportCharts.Money(p.EarlierAverageCents) → <strong>@ReportCharts.Money(p.RecentAverageCents)</strong></td>
+                        <td class="num">@(p.Change > 0 ? "▲" : "▼") @Change(p.Change)</td>
+                    </tr>
+                }
+                @foreach (var c in insights.RecurringChanges)
+                {
+                    var change = (c.NewCents - c.OldCents) / (decimal)c.OldCents;
+                    <tr>
+                        <td>🔁 @c.Description <span class="report-hint">@c.Date.ToString("d MMM yy", CultureInfo.CurrentCulture)</span></td>
+                        <td class="num">@ReportCharts.Money(c.OldCents) → <strong>@ReportCharts.Money(c.NewCents)</strong></td>
+                        <td class="num">@(change > 0 ? "▲" : "▼") @Change(change)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </section>
+}
+
 @if (hasSpending)
 {
     <section class="app-card report-card" aria-labelledby="insight-calendar-title">
@@ -124,5 +179,36 @@
         <h2 class="report-card-title" id="insight-weekday-title">@L["Insights.Weekday"]</h2>
         <div class="report-chart" style="height:200px" data-locale="@locale"
              data-chart="@InsightCharts.Weekdays(t.Weekdays, L).ToJson()" role="img" aria-label="@L["Insights.Weekday"]"></div>
+    </section>
+}
+
+<h2 class="insight-section-title">@L["Insights.BetweenMembers"]</h2>
+
+@if (insights.Flows.Count > 0)
+{
+    <section class="app-card report-card" aria-labelledby="insight-flow-title">
+        <h2 class="report-card-title" id="insight-flow-title">@L["Insights.Flows"]</h2>
+        <div class="report-chart" style="height:@(Math.Max(220, insights.Flows.Select(f => f.CategoryId).Distinct().Count() * 30 + 20))px" data-locale="@locale" data-currency="@currency"
+             data-chart="@InsightCharts.Sankey(insights.Flows, categories, insights.MemberNames, L).ToJson()" role="img" aria-label="@L["Insights.Flows"]"></div>
+    </section>
+}
+
+<section class="app-card report-card" aria-labelledby="insight-balance-title">
+    <h2 class="report-card-title" id="insight-balance-title">@L["Insights.Balance"]</h2>
+    @{ var now = insights.Balance[^1].Cents; }
+    <p class="report-hint" id="insight-balance-summary" style="margin:0 0 6px">
+        @(now > 0 ? L["Insights.Balance.Owed", ReportCharts.Money(now)] : now < 0 ? L["Insights.Balance.Owe", ReportCharts.Money(-now)] : L["Insights.Balance.Even"])
+        · @L["Insights.Balance.Hint"]
+    </p>
+    <div class="report-chart" style="height:220px" data-locale="@locale"
+         data-chart="@InsightCharts.Balance(insights.Balance, L).ToJson()" role="img" aria-label="@L["Insights.Balance"]"></div>
+</section>
+
+@if (insights.Settlements.Any(m => m.PaidCents > 0 || m.ReceivedCents > 0))
+{
+    <section class="app-card report-card" aria-labelledby="insight-settlements-title">
+        <h2 class="report-card-title" id="insight-settlements-title">@L["Insights.Settlements"]</h2>
+        <div class="report-chart" style="height:220px" data-locale="@locale"
+             data-chart="@InsightCharts.Settlements(insights.Settlements, L).ToJson()" role="img" aria-label="@L["Insights.Settlements"]"></div>
     </section>
 }

@@ -46,7 +46,14 @@ window.householdApp ??= {};
         const option = spec.option;
         const tips = spec.tooltips || [];
 
-        if (option.tooltip) {
+        const money = (v) => `${el.dataset.currency || ''} ${new Intl.NumberFormat(el.dataset.locale || undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)}`.trim();
+        if (option.tooltip && spec.nameValueTooltip) {
+            // Treemap and sankey items: their own name (or link ends) and the amount.
+            option.tooltip.formatter = (p) => {
+                const label = p.data && p.data.source ? `${p.data.source} → ${p.data.target}` : (p.treePathInfo ? p.treePathInfo.slice(1).map(n => n.name).join(' › ') : p.name);
+                return `${escapeHtml(label)}: ${escapeHtml(money(p.value))}`;
+            };
+        } else if (option.tooltip && tips.length) {
             option.tooltip.formatter = (params) => {
                 const list = Array.isArray(params) ? params : [params];
                 return list

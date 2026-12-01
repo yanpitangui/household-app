@@ -160,4 +160,155 @@ public static class InsightCharts
         ReportGranularity.Quarter => 14 * 18 + 40,
         _ => 6 * 28 + 40,
     };
+
+    public static ChartSpec Ytd(YearToDate ytd, IStringLocalizer l)
+    {
+        var thisName = ytd.Year.ToString(CultureInfo.InvariantCulture);
+        var lastName = (ytd.Year - 1).ToString(CultureInfo.InvariantCulture);
+        var start = new DateOnly(ytd.Year, 1, 1);
+        var days = Math.Max(ytd.ThisYear.Count, ytd.LastYear.Count);
+        string Day(int d) => start.AddDays(d).ToString("d MMM", CultureInfo.CurrentCulture);
+        var option = new
+        {
+            grid = new { left = 8, right = 8, top = 36, bottom = 4, containLabel = true },
+            legend = new { top = 0, left = 0, data = new[] { thisName, lastName } },
+            tooltip = new { trigger = "axis" },
+            xAxis = new { type = "category", boundaryGap = false, data = Enumerable.Range(0, days).Select(Day).ToList(), axisLabel = new { interval = 30 } },
+
+            yAxis = new { type = "value" },
+            series = new object[]
+            {
+                new { name = lastName, type = "line", symbol = "none", lineStyle = new { color = Neutral, width = 2, type = "dashed" }, itemStyle = new { color = Neutral }, data = ytd.LastYear.Select(c => c / 100m).ToList() },
+                new { name = thisName, type = "line", symbol = "none", lineStyle = new { color = Palette[0], width = 2 }, itemStyle = new { color = Palette[0] }, data = ytd.ThisYear.Select(c => c is { } v ? v / 100m : (decimal?)null).ToList() },
+            },
+        };
+        return new ChartSpec(option,
+        [
+            Enumerable.Range(0, days).Select(d => $"{Day(d)} · {lastName}: {ReportCharts.Money(d < ytd.LastYear.Count ? ytd.LastYear[d] : 0)}").ToList(),
+            Enumerable.Range(0, days).Select(d => d < ytd.ThisYear.Count && ytd.ThisYear[d] is { } v ? $"{thisName}: {ReportCharts.Money(v)}" : "").ToList(),
+        ], MoneyAxis: true);
+    }
+
+    public static ChartSpec Tree(
+        IReadOnlyList<TreeBranch> tree, IReadOnlyDictionary<Guid, ExpenseCategoryDto> categories, IStringLocalizer l)
+    {
+        var colors = CategoryColors(tree.Where(b => b.CategoryId is not null).Select(b => b.CategoryId!.Value), categories);
+        string Name(Guid? id) => id is { } c && categories.GetValueOrDefault(c) is { } cat ? $"{cat.Icon} {l.CategoryName(cat)}" : l["Expenses.Category.None"].Value;
+        var option = new
+        {
+            tooltip = new { trigger = "item" },
+            series = new object[]
+            {
+                new
+                {
+                    type = "treemap", roam = false, nodeClick = "zoomToNode", leafDepth = 1,
+                    left = 0, right = 0, top = 0, bottom = 28,
+                    breadcrumb = new { show = true, bottom = 0, itemStyle = new { color = "#2a2019", borderColor = "#3d2f24", textStyle = new { color = "#ede8e3" } } },
+                    label = new { show = true, color = "#ffffff", fontSize = 12 },
+                    upperLabel = new { show = false },
+                    itemStyle = new { borderColor = "#18130f", borderWidth = 2, gapWidth = 2 },
+                    data = tree.Select(b => new
+                    {
+                        name = Name(b.CategoryId),
+                        value = b.Cents / 100m,
+                        itemStyle = new { color = b.CategoryId is { } id ? colors[id] : Neutral },
+                        children = b.Leaves.Select(d => new { name = d.Description, value = d.Cents / 100m }).ToList(),
+                    }).ToList(),
+                },
+            },
+        };
+        return new ChartSpec(option, [], NameValueTooltip: true);
+    }
+
+    public static ChartSpec Sankey(
+        IReadOnlyList<PayerFlow> flows, IReadOnlyDictionary<Guid, ExpenseCategoryDto> categories,
+        IReadOnlyDictionary<Guid, string> names, IStringLocalizer l)
+    {
+        var categoryIds = flows.Where(f => f.CategoryId is not null).Select(f => f.CategoryId!.Value).Distinct();
+        var colors = CategoryColors(categoryIds, categories);
+        // Category names get a thin space so a member and a category with the same name stay separate nodes.
+        string Cat(Guid? id) => (id is { } c && categories.GetValueOrDefault(c) is { } cat ? $"{cat.Icon} {l.CategoryName(cat)}" : l["Expenses.Category.None"].Value) + "\u2009";
+        string Payer(Guid id) => names.GetValueOrDefault(id) ?? "?";
+        var payers = flows.Select(f => f.PayerId).Distinct().ToList();
+        var nodes = payers.Select((p, i) => new { name = Payer(p), itemStyle = new { color = Palette[(i + 1) % Palette.Length] } })
+            .Concat(flows.Select(f => f.CategoryId).Distinct().Select(c => new { name = Cat(c), itemStyle = new { color = c is { } id ? colors[id] : Neutral } }))
+            .ToList();
+        var option = new
+        {
+            tooltip = new { trigger = "item" },
+            series = new object[]
+            {
+                new
+                {
+                    type = "sankey", left = 0, right = 0, top = 8, bottom = 8, nodeWidth = 10, nodeGap = 10,
+                    emphasis = new { focus = "adjacency" },
+                    label = new { color = "#ede8e3", fontSize = 12 },
+                    // Payers on the left label to their right, categories on the right label to their left: both stay inside.
+                    levels = new object[]
+                    {
+                        new { depth = 0, label = new { position = "right" } },
+                        new { depth = 1, label = new { position = "left" } },
+                    },
+                    lineStyle = new { color = "gradient", opacity = 0.35 },
+                    data = nodes,
+                    links = flows.Select(f => new { source = Payer(f.PayerId), target = Cat(f.CategoryId), value = f.Cents / 100m }).ToList(),
+                },
+            },
+        };
+        return new ChartSpec(option, [], NameValueTooltip: true);
+    }
+
+    public static ChartSpec Balance(IReadOnlyList<BalancePoint> points, IStringLocalizer l)
+    {
+        string Label(BalancePoint p) => p.Cents switch
+        {
+            > 0 => l["Insights.Balance.Owed", ReportCharts.Money(p.Cents)].Value,
+            < 0 => l["Insights.Balance.Owe", ReportCharts.Money(-p.Cents)].Value,
+            _ => l["Insights.Balance.Even"].Value,
+        };
+        var option = new
+        {
+            // The last month's label is centered on the edge without a boundary gap, so the grid leaves room for it.
+            grid = new { left = 8, right = 24, top = 12, bottom = 4, containLabel = true },
+            tooltip = new { trigger = "axis" },
+            xAxis = new { type = "category", boundaryGap = false, data = points.Select(p => p.Month.ToString("MMM yy", CultureInfo.CurrentCulture).Replace(".", "")).ToList() },
+            yAxis = new { type = "value" },
+            series = new object[]
+            {
+                new
+                {
+                    type = "line", symbol = "circle", symbolSize = 8, lineStyle = new { color = Palette[0], width = 2 }, itemStyle = new { color = Palette[0] },
+                    areaStyle = new { color = Palette[0], opacity = 0.10 },
+                    markLine = new { silent = true, symbol = "none", lineStyle = new { color = Neutral, type = "solid", width = 1 }, label = new { show = false }, data = new[] { new { yAxis = 0 } } },
+                    data = points.Select(p => p.Cents / 100m).ToList(),
+                },
+            },
+        };
+        return new ChartSpec(option,
+            [points.Select(p => $"{p.Month.ToString("Y", CultureInfo.CurrentCulture)}: {Label(p)}").ToList()], MoneyAxis: true);
+    }
+
+    public static ChartSpec Settlements(IReadOnlyList<SettlementMonth> months, IStringLocalizer l)
+    {
+        var paid = l["Insights.Settlements.Paid"].Value;
+        var received = l["Insights.Settlements.Received"].Value;
+        var option = new
+        {
+            grid = new { left = 8, right = 8, top = 36, bottom = 4, containLabel = true },
+            legend = new { top = 0, left = 0, data = new[] { paid, received } },
+            tooltip = new { trigger = "axis", axisPointer = new { type = "shadow" } },
+            xAxis = new { type = "category", data = months.Select(m => m.Month.ToString("MMM yy", CultureInfo.CurrentCulture).Replace(".", "")).ToList() },
+            yAxis = new { type = "value" },
+            series = new object[]
+            {
+                new { name = paid, type = "bar", barMaxWidth = 14, barGap = "20%", itemStyle = new { color = Palette[0], borderRadius = new[] { 4, 4, 0, 0 } }, data = months.Select(m => m.PaidCents / 100m).ToList() },
+                new { name = received, type = "bar", barMaxWidth = 14, itemStyle = new { color = Palette[1], borderRadius = new[] { 4, 4, 0, 0 } }, data = months.Select(m => m.ReceivedCents / 100m).ToList() },
+            },
+        };
+        return new ChartSpec(option,
+        [
+            months.Select(m => $"{m.Month.ToString("Y", CultureInfo.CurrentCulture)} · {paid}: {ReportCharts.Money(m.PaidCents)}").ToList(),
+            months.Select(m => $"{received}: {ReportCharts.Money(m.ReceivedCents)}").ToList(),
+        ], MoneyAxis: true);
+    }
 }

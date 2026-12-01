@@ -2480,3 +2480,4 @@ a.activity-chip:hover { color: var(--text-primary); border-color: rgba(184,168,1
 .insight-table tr:last-child td { border-bottom: none; }
 .insight-table .num { text-align: right; padding-left: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .insight-table td:first-child { overflow-wrap: anywhere; }
+.insight-section-title { font-family: var(--font-display); font-size: 18px; color: var(--text-primary); margin: 22px 0 10px; }

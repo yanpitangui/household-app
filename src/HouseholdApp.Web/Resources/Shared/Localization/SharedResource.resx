@@ -1235,4 +1235,52 @@
   <data name="Reports.Csv.PaidBy" xml:space="preserve">
     <value>Paid by</value>
   </data>
+  <data name="Insights.Ytd" xml:space="preserve">
+    <value>{0} so far vs last year</value>
+  </data>
+  <data name="Insights.Ytd.Summary" xml:space="preserve">
+    <value>{0} so far; by this date in {2}: {1}.</value>
+  </data>
+  <data name="Insights.Tree" xml:space="preserve">
+    <value>Where it went</value>
+  </data>
+  <data name="Insights.Tree.Hint" xml:space="preserve">
+    <value>Tap a category to see its descriptions; the bar below goes back.</value>
+  </data>
+  <data name="Insights.Prices" xml:space="preserve">
+    <value>Prices that moved</value>
+  </data>
+  <data name="Insights.Prices.Hint" xml:space="preserve">
+    <value>Repeated expenses over the last 12 months: earlier average → recent average. 🔁 marks recurring amounts edited.</value>
+  </data>
+  <data name="Insights.BetweenMembers" xml:space="preserve">
+    <value>Between members</value>
+  </data>
+  <data name="Insights.Flows" xml:space="preserve">
+    <value>Who paid for what</value>
+  </data>
+  <data name="Insights.Balance" xml:space="preserve">
+    <value>Your balance over time</value>
+  </data>
+  <data name="Insights.Balance.Hint" xml:space="preserve">
+    <value>above the line you're owed, below it you owe.</value>
+  </data>
+  <data name="Insights.Balance.Owed" xml:space="preserve">
+    <value>You're owed {0}</value>
+  </data>
+  <data name="Insights.Balance.Owe" xml:space="preserve">
+    <value>You owe {0}</value>
+  </data>
+  <data name="Insights.Balance.Even" xml:space="preserve">
+    <value>All settled</value>
+  </data>
+  <data name="Insights.Settlements" xml:space="preserve">
+    <value>Settlements per month</value>
+  </data>
+  <data name="Insights.Settlements.Paid" xml:space="preserve">
+    <value>You paid</value>
+  </data>
+  <data name="Insights.Settlements.Received" xml:space="preserve">
+    <value>You received</value>
+  </data>
 </root>

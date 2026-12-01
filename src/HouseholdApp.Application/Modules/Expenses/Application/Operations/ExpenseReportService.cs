@@ -74,11 +74,60 @@ public sealed class ExpenseReportService(
         Guid householdId, Guid viewerId, ReportPeriod period, ReportPerspective perspective, CancellationToken ct = default)
     {
         var groups = await ActiveGroupsAsync(householdId, ct);
-        var (from, to) = ReportBuilder.Window(period);
-        var rows = await LoadRowsAsync(householdId, groups, from, to, ct);
         var today = await householdClock.TodayAsync(householdId, ct);
+        // Balances need the whole history; everything else reads the trend window inside it.
+        var all = await LoadRowsAsync(householdId, groups, DateOnly.MinValue, period.End, ct);
+        var (from, _) = ReportBuilder.Window(period);
+        var rows = all.Where(r => r.Date >= from).ToList();
+        var counted = rows.Select(r => (Row: r, Cents: ReportBuilder.Amount(r, perspective, viewerId))).Where(x => x.Cents > 0).ToList();
+        var inPeriod = counted.Where(x => period.Contains(x.Row.Date)).ToList();
+
+        var groupIds = groups.Keys.ToList();
+        var settlements = groupIds.Count == 0
+            ? []
+            : (await querySession.Query<SettlementReadModel>()
+                    .Where(s => s.HouseholdId == householdId && s.ExpenseGroupId != null && s.ExpenseGroupId.Value.IsOneOf(groupIds))
+                    .ToListAsync(ct))
+                .Select(s => new SettlementRow(
+                    DateOnly.FromDateTime(s.Date.UtcDateTime), s.PayerId, s.RecipientId, s.Cents, s.IsOffset,
+                    s.HouseholdSettlementId, s.HouseholdSettlementCents, s.IsHouseholdLead))
+                .ToList();
+
+        var flows = MoreInsights.Flows(rows, period);
+        var memberIds = flows.Select(f => f.PayerId)
+            .Concat(settlements.SelectMany(s => new[] { s.PayerId, s.RecipientId })).Append(viewerId).Distinct();
+        var names = (await userQuery.GetByIdsAsync(memberIds, ct)).ToDictionary(p => p.Id, p => p.DisplayName);
+
         return new InsightsReport(
-            InsightsBuilder.Build(rows, period, perspective, viewerId, today), await LoadCategoriesAsync(householdId, ct));
+            InsightsBuilder.Build(rows, period, perspective, viewerId, today),
+            await LoadCategoriesAsync(householdId, ct),
+            MoreInsights.Ytd(counted, period, today),
+            MoreInsights.PriceTrends(counted, period),
+            await RecurringChangesAsync(householdId, groups, period, ct),
+            MoreInsights.Tree(inPeriod, "…"),
+            flows,
+            MoreInsights.Balance(all, settlements, period, viewerId),
+            MoreInsights.Settlements(settlements, period, viewerId),
+            names);
+    }
+
+    // Template edits in the 12 months up to the period end that changed the amount, newest first.
+    private async Task<IReadOnlyList<RecurringPriceChange>> RecurringChangesAsync(
+        Guid householdId, Dictionary<Guid, ExpenseGroupDocument> groups, ReportPeriod period, CancellationToken ct)
+    {
+        var from = new DateTimeOffset(period.End.AddMonths(-MoreInsights.MonthsShown), TimeOnly.MinValue, TimeSpan.Zero);
+        var to = new DateTimeOffset(period.End, TimeOnly.MinValue, TimeSpan.Zero);
+        var updates = await querySession.Events.QueryRawEventDataOnly<RecurringExpenseUpdated>()
+            .Where(e => e.HouseholdId == householdId && e.OccurredAt >= from && e.OccurredAt < to)
+            .ToListAsync(ct);
+        return updates
+            .Where(e => groups.ContainsKey(e.ExpenseGroupId))
+            .Select(e => new RecurringPriceChange(
+                e.RecurringExpenseId, e.Description, DateOnly.FromDateTime(e.OccurredAt.UtcDateTime),
+                e.PreviousAmountCents, e.FundingSources.Sum(f => f.Cents)))
+            .Where(c => c.OldCents != c.NewCents && c.OldCents > 0)
+            .OrderByDescending(c => c.Date)
+            .ToList();
     }
 
     public async Task<IReadOnlyList<ExportRow>> ExportAsync(

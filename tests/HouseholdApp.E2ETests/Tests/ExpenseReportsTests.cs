@@ -126,4 +126,27 @@ public class ExpenseReportsTests(PlaywrightFixture pw)
             await page.ScreenshotAsync(new() { Path = Path.Combine(dir, "insights.png"), FullPage = true });
         }
     }
+
+    [Test]
+    public async Task Insights_show_the_balance_between_members_and_who_paid_for_what()
+    {
+        await using var ctx = await pw.NewAuthenticatedContextAsync();
+        var householdId = await pw.CreateHouseholdAsync(ctx, $"Rep HH {Guid.NewGuid().ToString("N")[..8]}");
+        await using var partnerCtx = await pw.AddPartnerAsync(ctx, householdId);
+        var page = await ctx.NewTrackedPageAsync();
+        var groupId = await page.CreateGroupAsync(pw.AppUrl, householdId, "Home");
+        await page.RecordEqualSplitAsync(pw.AppUrl, householdId, groupId, "Dinner", "100");
+
+        await page.GotoAsync($"{pw.AppUrl}/h/{householdId}/expenses/insights");
+
+        await Assert.That(await page.Locator("#insight-balance-summary").InnerTextAsync()).Contains("You're owed R$ 50.00");
+        await page.Locator("#insight-flow-title + .report-chart svg").WaitForAsync();
+        await page.Locator("#insight-tree-title + .report-chart svg").WaitForAsync();
+
+        if (Environment.GetEnvironmentVariable("E2E_SCREENSHOT_DIR") is { Length: > 0 } dir)
+        {
+            await page.WaitForTimeoutAsync(800);
+            await page.ScreenshotAsync(new() { Path = Path.Combine(dir, "insights-members.png"), FullPage = true });
+        }
+    }
 }
