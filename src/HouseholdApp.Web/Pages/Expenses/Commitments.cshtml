@@ -21,6 +21,12 @@
     <a asp-page="Reports" asp-route-householdId="@Model.HouseholdId" asp-route-v="@ReportQuery.Key(Model.Perspective)" style="font-family:var(--font-body); font-size:13px; color:var(--text-muted); text-decoration:none; font-weight:500">← @L["Reports.Title"]</a>
 </div>
 
+<nav class="report-tabs" aria-label="@L["Reports.Title"]">
+    <a asp-page="Reports" asp-route-householdId="@Model.HouseholdId" asp-route-v="@ReportQuery.Key(Model.Perspective)">📊 @L["Reports.Title"]</a>
+    <a asp-page="Insights" asp-route-householdId="@Model.HouseholdId" asp-route-v="@ReportQuery.Key(Model.Perspective)">💡 @L["Insights.Title"]</a>
+    <a class="active" aria-current="page" href="#">📆 @L["Reports.Commitments.Title"]</a>
+</nav>
+
 <div class="report-controls">
     <nav class="repeat-seg report-seg" aria-label="@L["Reports.Perspective"]">
         @foreach (var (v, key) in new[] { (ReportPerspective.Household, "Reports.Household"), (ReportPerspective.Me, "Reports.Me") })

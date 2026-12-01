@@ -95,4 +95,35 @@ public class ExpenseReportsTests(PlaywrightFixture pw)
             await page.ScreenshotAsync(new() { Path = Path.Combine(dir, "commitments.png"), FullPage = true });
         }
     }
+
+    [Test]
+    public async Task Insights_rank_repeated_descriptions_and_reports_export_csv()
+    {
+        await using var ctx = await pw.NewAuthenticatedContextAsync();
+        var householdId = await pw.CreateHouseholdAsync(ctx, $"Rep HH {Guid.NewGuid().ToString("N")[..8]}");
+        var page = await ctx.NewTrackedPageAsync();
+        var groupId = await page.CreateGroupAsync(pw.AppUrl, householdId, "Home");
+        await page.RecordEqualSplitAsync(pw.AppUrl, householdId, groupId, "IFOOD", "40");
+        await page.RecordEqualSplitAsync(pw.AppUrl, householdId, groupId, "iFood!", "35");
+        await page.RecordEqualSplitAsync(pw.AppUrl, householdId, groupId, "Market", "20");
+
+        await page.GotoAsync($"{pw.AppUrl}/h/{householdId}/expenses/reports");
+        var download = await page.RunAndWaitForDownloadAsync(() => page.ClickAsync("a:has-text('Export CSV')"));
+        var bytes = await File.ReadAllBytesAsync((await download.PathAsync())!);
+        await Assert.That(bytes.Take(3).SequenceEqual(new byte[] { 0xEF, 0xBB, 0xBF })).IsTrue(); // UTF-8 BOM for Excel
+        var csv = System.Text.Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
+        await Assert.That(csv).StartsWith("Date,Description,Category,Group,Type,Total,My share,Paid by");
+        await Assert.That(csv).Contains("Market,,Home,One-off,20.00,20.00,Test User");
+
+        await page.RunAndWaitForNavigationAsync(() => page.ClickAsync(".report-tabs a:has-text('Insights')"));
+        var top = page.Locator("#insight-top tbody tr").First;
+        await Assert.That(await top.InnerTextAsync()).Contains("×2").And.Contains("R$ 75.00");
+        await page.Locator("#insight-calendar-title + .report-chart svg").WaitForAsync();
+
+        if (Environment.GetEnvironmentVariable("E2E_SCREENSHOT_DIR") is { Length: > 0 } dir)
+        {
+            await page.WaitForTimeoutAsync(800);
+            await page.ScreenshotAsync(new() { Path = Path.Combine(dir, "insights.png"), FullPage = true });
+        }
+    }
 }

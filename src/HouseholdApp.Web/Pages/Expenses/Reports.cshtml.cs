@@ -3,16 +3,18 @@ using HouseholdApp.Application.Modules.Expenses.Application.Reports;
 using HouseholdApp.Application.Shared.Authorization;
 using HouseholdApp.Application.Shared.Identity;
 using HouseholdApp.Application.Shared.Time;
+using HouseholdApp.Web.Shared.Localization;
 using HouseholdApp.Web.Shared.Web;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HouseholdApp.Web.Pages.Expenses;
 
-public class ExpenseReportsModel(
-    ICurrentUser currentUser,
-    IHouseholdGuard guard,
-    IExpenseReports reports,
-    IHouseholdClock householdClock) : HouseholdPageModel(currentUser, guard)
+/// <summary>
+/// Shared by the report pages: granularity, period and perspective from the query string, and links that change one
+/// of them while keeping the rest.
+/// </summary>
+public abstract class ReportPageModel(ICurrentUser currentUser, IHouseholdGuard guard, IHouseholdClock householdClock)
+    : HouseholdPageModel(currentUser, guard)
 {
     [BindProperty(SupportsGet = true)]
     public override Guid HouseholdId { get; set; }
@@ -32,6 +34,48 @@ public class ExpenseReportsModel(
     public ReportPeriod Period { get; private set; } = default!;
     public ReportPeriod Current { get; private set; } = default!;
     public ReportPerspective Perspective { get; private set; }
+
+    /// <summary>The Razor page these links point at.</summary>
+    protected abstract string PageName { get; }
+
+    /// <summary>This page's URL with some of its query values replaced.</summary>
+    public string Link(ReportGranularity? granularity = null, ReportPeriod? period = null, ReportPerspective? perspective = null) =>
+        LinkTo(PageName, granularity, period, perspective);
+
+    /// <summary>Another report page at the same granularity, period and perspective.</summary>
+    public string LinkTo(string page, ReportGranularity? granularity = null, ReportPeriod? period = null, ReportPerspective? perspective = null)
+    {
+        var g = granularity ?? Period.Granularity;
+        // Switching granularity keeps the date in view: November 2026 becomes Q4 2026, then 2026.
+        var p = period ?? (granularity is { } changed && changed != Period.Granularity
+            ? ReportPeriod.Containing(changed, Period.Start)
+            : Period);
+        return Url.Page(page, new
+        {
+            householdId = HouseholdId,
+            g = ReportQuery.Key(g),
+            p = p.Key,
+            v = ReportQuery.Key(perspective ?? Perspective)
+        })!;
+    }
+
+    protected async Task ResolveAsync()
+    {
+        var granularity = ReportQuery.ParseGranularity(GranularityKey);
+        Perspective = ReportQuery.ParsePerspective(PerspectiveKey);
+        Current = ReportPeriod.Containing(granularity, await householdClock.TodayAsync(HouseholdId));
+        Period = ReportPeriod.Parse(granularity, PeriodKey) ?? Current;
+    }
+}
+
+public class ExpenseReportsModel(
+    ICurrentUser currentUser,
+    IHouseholdGuard guard,
+    IExpenseReports reports,
+    IHouseholdClock householdClock) : ReportPageModel(currentUser, guard, householdClock)
+{
+    protected override string PageName => "Reports";
+
     public ExpenseReport Report { get; private set; } = default!;
 
     public async Task OnGetAsync()
@@ -40,7 +84,7 @@ public class ExpenseReportsModel(
         Report = await reports.GetReportAsync(HouseholdId, CurrentUserId, Period, Perspective);
     }
 
-    /// <summary>The drill-down below the charts: the period's expenses in one category or group, largest first.</summary>
+    /// <summary>The drill-down below the charts: the period's expenses in one category, group or type, largest first.</summary>
     public async Task<IActionResult> OnGetExpensesAsync(
         Guid? categoryId, bool uncategorized, Guid? groupId, ExpenseKind? kind, string? title)
     {
@@ -50,21 +94,41 @@ public class ExpenseReportsModel(
         return Partial("_ReportExpenses", new ReportExpensesViewModel(HouseholdId, title ?? "", items, Perspective));
     }
 
-    /// <summary>This page's URL with some of its query values replaced.</summary>
-    public string Link(ReportGranularity? granularity = null, ReportPeriod? period = null, ReportPerspective? perspective = null)
+    /// <summary>The period's expenses as CSV, in the viewer's culture (Excel pt-BR expects ";" and decimal commas).</summary>
+    public async Task<IActionResult> OnGetCsvAsync()
     {
-        var g = granularity ?? Period.Granularity;
-        // Switching granularity keeps the date in view: November 2026 becomes Q4 2026, then 2026.
-        var p = period ?? (granularity is { } changed && changed != Period.Granularity
-            ? ReportPeriod.Containing(changed, Period.Start)
-            : Period);
-        return Url.Page("Reports", new
+        await ResolveAsync();
+        var rows = await reports.ExportAsync(HouseholdId, CurrentUserId, Period);
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        var separator = culture.TextInfo.ListSeparator;
+        string Cell(string? v)
         {
-            householdId = HouseholdId,
-            g = ReportQuery.Key(g),
-            p = p.Key,
-            v = ReportQuery.Key(perspective ?? Perspective)
-        })!;
+            v ??= "";
+            return v.IndexOfAny([separator[0], '"', '\n', '\r']) >= 0 ? $"\"{v.Replace("\"", "\"\"")}\"" : v;
+        }
+        string Amount(long cents) => (cents / 100m).ToString("0.00", culture);
+
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine(string.Join(separator, new[]
+        {
+            "Csv.Date", "Csv.Description", "Csv.Category", "Csv.Group", "Csv.Type", "Csv.Total", "Csv.MyShare", "Csv.PaidBy"
+        }.Select(k => Cell(Loc["Reports." + k].Value))));
+        foreach (var r in rows)
+            sb.AppendLine(string.Join(separator, new[]
+            {
+                r.Date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                r.Description,
+                r.Category is { } c ? Loc.CategoryName(c) : "",
+                r.GroupName,
+                ReportCharts.KindLabel(r.Kind, Loc)[2..].Trim(),
+                Amount(r.TotalCents),
+                Amount(r.ViewerShareCents),
+                r.PaidBy,
+            }.Select(Cell)));
+
+        // The byte-order mark makes Excel read the accents as UTF-8.
+        var bytes = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
+        return File(bytes, "text/csv; charset=utf-8", $"expenses-{Period.Key}.csv");
     }
 
     public string ExpensesLink(
@@ -81,14 +145,6 @@ public class ExpenseReportsModel(
             kind,
             title
         })!;
-
-    private async Task ResolveAsync()
-    {
-        var granularity = ReportQuery.ParseGranularity(GranularityKey);
-        Perspective = ReportQuery.ParsePerspective(PerspectiveKey);
-        Current = ReportPeriod.Containing(granularity, await householdClock.TodayAsync(HouseholdId));
-        Period = ReportPeriod.Parse(granularity, PeriodKey) ?? Current;
-    }
 }
 
 /// <summary>How report options read in a URL.</summary>

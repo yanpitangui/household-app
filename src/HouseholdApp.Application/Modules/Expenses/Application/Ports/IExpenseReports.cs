@@ -34,6 +34,12 @@ public interface IExpenseReports
         Guid householdId, Guid viewerId, ReportPeriod period, ReportPerspective perspective, ReportFilter filter,
         CancellationToken ct = default);
 
+    Task<InsightsReport> GetInsightsAsync(
+        Guid householdId, Guid viewerId, ReportPeriod period, ReportPerspective perspective, CancellationToken ct = default);
+
+    /// <summary>Every expense of the period, oldest first, for a CSV download.</summary>
+    Task<IReadOnlyList<ExportRow>> ExportAsync(Guid householdId, Guid viewerId, ReportPeriod period, CancellationToken ct = default);
+
     /// <summary>What active plans and recurring templates of live groups will create over the next 12 months.</summary>
     Task<CommitmentsReport> GetCommitmentsAsync(
         Guid householdId, Guid viewerId, ReportPerspective perspective, CancellationToken ct = default);
@@ -64,3 +70,10 @@ public sealed record CommitmentsReport(
     public long NextTwelveMonthsCents => Months.Sum(m => m.TotalCents);
     public long YearlyRecurringCents => Recurring.Where(r => !r.IsPaused).Sum(r => r.YearlyCents);
 }
+
+public sealed record InsightsReport(InsightsTotals Totals, IReadOnlyDictionary<Guid, ExpenseCategoryDto> Categories);
+
+/// <summary>One CSV line: the expense's full cost, the viewer's share and who paid.</summary>
+public sealed record ExportRow(
+    DateOnly Date, string Description, ExpenseCategoryDto? Category, string GroupName, ExpenseKind Kind,
+    long TotalCents, long ViewerShareCents, string PaidBy);

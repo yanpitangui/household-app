@@ -33,34 +33,11 @@
     <a asp-page="Index" asp-route-householdId="@Model.HouseholdId" style="font-family:var(--font-body); font-size:13px; color:var(--text-muted); text-decoration:none; font-weight:500">← @L["Action.Back"]</a>
 </div>
 
-<div class="report-controls">
-    <nav class="repeat-seg report-seg" aria-label="@L["Reports.Granularity"]">
-        @foreach (var (g, key) in new[] { (ReportGranularity.Month, "Reports.Month"), (ReportGranularity.Quarter, "Reports.Quarter"), (ReportGranularity.Year, "Reports.Year") })
-        {
-            <a href="@Model.Link(granularity: g)" class="repeat-seg-opt @(Model.Period.Granularity == g ? "active" : "")"
-               aria-current="@(Model.Period.Granularity == g ? "true" : null)">@L[key]</a>
-        }
-    </nav>
-    <nav class="repeat-seg report-seg" aria-label="@L["Reports.Perspective"]">
-        @foreach (var (v, key) in new[] { (ReportPerspective.Household, "Reports.Household"), (ReportPerspective.Me, "Reports.Me") })
-        {
-            <a href="@Model.Link(perspective: v)" class="repeat-seg-opt @(Model.Perspective == v ? "active" : "")"
-               aria-current="@(Model.Perspective == v ? "true" : null)">@L[key]</a>
-        }
-    </nav>
-</div>
+@await Html.PartialAsync("~/Pages/Expenses/_ReportControls.cshtml", Model)
 
-<div class="report-period">
-    <a href="@Model.Link(period: Model.Period.Previous)" class="report-period-arrow" aria-label="@L["Reports.Previous"]">‹</a>
-    <strong id="report-period-label">@ReportCharts.LongLabel(Model.Period, L)</strong>
-    @if (Model.Period.Start < Model.Current.Start)
-    {
-        <a href="@Model.Link(period: Model.Period.Next)" class="report-period-arrow" aria-label="@L["Reports.Next"]">›</a>
-    }
-    else
-    {
-        <span class="report-period-arrow disabled" aria-hidden="true">›</span>
-    }
+<div class="report-actions">
+    <a href="@Url.Page("Reports", "Csv", new { householdId = Model.HouseholdId, g = ReportQuery.Key(Model.Period.Granularity), p = Model.Period.Key, v = ReportQuery.Key(Model.Perspective) })"
+       class="btn btn-sm btn-outline-secondary" hx-boost="false" download>⬇ @L["Reports.ExportCsv"]</a>
 </div>
 
 <div class="report-tiles">

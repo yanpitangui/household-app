@@ -1145,4 +1145,94 @@
   <data name="Reports.Commitments.Paused" xml:space="preserve">
     <value>paused, not counted</value>
   </data>
+  <data name="Insights.Title" xml:space="preserve">
+    <value>Insights</value>
+  </data>
+  <data name="Insights.Unusual" xml:space="preserve">
+    <value>Unusual spending</value>
+  </data>
+  <data name="Insights.Unusual.New" xml:space="preserve">
+    <value>new this period</value>
+  </data>
+  <data name="Insights.Unusual.Above" xml:space="preserve">
+    <value>{0} above the usual {1}</value>
+  </data>
+  <data name="Insights.Unusual.Below" xml:space="preserve">
+    <value>{0} below the usual {1}</value>
+  </data>
+  <data name="Insights.Pace" xml:space="preserve">
+    <value>Spending pace</value>
+  </data>
+  <data name="Insights.Pace.ThisMonth" xml:space="preserve">
+    <value>This month</value>
+  </data>
+  <data name="Insights.Pace.Average" xml:space="preserve">
+    <value>Average of {0} months</value>
+  </data>
+  <data name="Insights.Pace.NoHistory" xml:space="preserve">
+    <value>Needs at least one earlier month to compare.</value>
+  </data>
+  <data name="Insights.Pace.Ahead" xml:space="preserve">
+    <value>By day {0}: {1} more than usual ({2}).</value>
+  </data>
+  <data name="Insights.Pace.Behind" xml:space="preserve">
+    <value>By day {0}: {1} less than usual ({2}).</value>
+  </data>
+  <data name="Insights.OverTime" xml:space="preserve">
+    <value>Categories over time</value>
+  </data>
+  <data name="Insights.Others" xml:space="preserve">
+    <value>Others</value>
+  </data>
+  <data name="Insights.Top" xml:space="preserve">
+    <value>Most frequent</value>
+  </data>
+  <data name="Insights.Top.Description" xml:space="preserve">
+    <value>Description</value>
+  </data>
+  <data name="Insights.Top.Times" xml:space="preserve">
+    <value>Times</value>
+  </data>
+  <data name="Insights.Top.Average" xml:space="preserve">
+    <value>Average</value>
+  </data>
+  <data name="Insights.Top.Total" xml:space="preserve">
+    <value>Total</value>
+  </data>
+  <data name="Insights.Calendar" xml:space="preserve">
+    <value>Spending by day</value>
+  </data>
+  <data name="Insights.Calendar.Hint" xml:space="preserve">
+    <value>Brighter means more spent that day.</value>
+  </data>
+  <data name="Insights.Weekday" xml:space="preserve">
+    <value>By day of the week</value>
+  </data>
+  <data name="Reports.ExportCsv" xml:space="preserve">
+    <value>Export CSV</value>
+  </data>
+  <data name="Reports.Csv.Date" xml:space="preserve">
+    <value>Date</value>
+  </data>
+  <data name="Reports.Csv.Description" xml:space="preserve">
+    <value>Description</value>
+  </data>
+  <data name="Reports.Csv.Category" xml:space="preserve">
+    <value>Category</value>
+  </data>
+  <data name="Reports.Csv.Group" xml:space="preserve">
+    <value>Group</value>
+  </data>
+  <data name="Reports.Csv.Type" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="Reports.Csv.Total" xml:space="preserve">
+    <value>Total</value>
+  </data>
+  <data name="Reports.Csv.MyShare" xml:space="preserve">
+    <value>My share</value>
+  </data>
+  <data name="Reports.Csv.PaidBy" xml:space="preserve">
+    <value>Paid by</value>
+  </data>
 </root>

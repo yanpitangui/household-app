@@ -70,6 +70,34 @@ public sealed class ExpenseReportService(
             .ToList();
     }
 
+    public async Task<InsightsReport> GetInsightsAsync(
+        Guid householdId, Guid viewerId, ReportPeriod period, ReportPerspective perspective, CancellationToken ct = default)
+    {
+        var groups = await ActiveGroupsAsync(householdId, ct);
+        var (from, to) = ReportBuilder.Window(period);
+        var rows = await LoadRowsAsync(householdId, groups, from, to, ct);
+        var today = await householdClock.TodayAsync(householdId, ct);
+        return new InsightsReport(
+            InsightsBuilder.Build(rows, period, perspective, viewerId, today), await LoadCategoriesAsync(householdId, ct));
+    }
+
+    public async Task<IReadOnlyList<ExportRow>> ExportAsync(
+        Guid householdId, Guid viewerId, ReportPeriod period, CancellationToken ct = default)
+    {
+        var groups = await ActiveGroupsAsync(householdId, ct);
+        var rows = await LoadRowsAsync(householdId, groups, period.Start, period.End, ct);
+        var categories = await LoadCategoriesAsync(householdId, ct);
+        var profiles = (await userQuery.GetByIdsAsync(rows.SelectMany(r => r.FundingSources.Select(f => f.UserId)).Distinct(), ct))
+            .ToDictionary(p => p.Id);
+        return rows.OrderBy(r => r.Date).ThenBy(r => r.Description)
+            .Select(r => new ExportRow(
+                r.Date, r.Description, r.CategoryId is { } c ? categories.GetValueOrDefault(c) : null,
+                groups[r.GroupId].Name, r.Kind, r.TotalCents,
+                r.Allocations.Where(a => a.UserId == viewerId).Sum(a => a.Cents),
+                string.Join(" + ", r.FundingSources.Select(f => profiles.GetValueOrDefault(f.UserId)?.DisplayName ?? "?"))))
+            .ToList();
+    }
+
     public async Task<CommitmentsReport> GetCommitmentsAsync(
         Guid householdId, Guid viewerId, ReportPerspective perspective, CancellationToken ct = default)
     {

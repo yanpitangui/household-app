@@ -1,0 +1,128 @@
+@page "/h/{householdId:guid}/Expenses/Insights"
+@model HouseholdApp.Web.Pages.Expenses.ExpenseInsightsModel
+@using System.Globalization
+@using HouseholdApp.Application.Modules.Expenses.Application.Reports
+@using HouseholdApp.Web.Shared.Localization
+@{
+    ViewData["Title"] = L["Insights.Title"];
+    var t = Model.Insights.Totals;
+    var categories = Model.Insights.Categories;
+    var locale = CultureInfo.CurrentCulture.Name;
+    var hasSpending = t.Days.Any(d => d.Cents > 0);
+    string CategoryName(Guid id) => categories.GetValueOrDefault(id) is { } c ? $"{c.Icon} {L.CategoryName(c)}" : "?";
+}
+
+@section Scripts {
+    <script src="~/lib/echarts/echarts.min.js" asp-append-version="true"></script>
+    <script src="~/lib/echarts/langPT-br.js" asp-append-version="true"></script>
+    <script src="~/js/charts.js" asp-append-version="true"></script>
+}
+
+<div class="page-heading">
+    <span>@L["Insights.Title"]</span>
+    <a asp-page="Index" asp-route-householdId="@Model.HouseholdId" style="font-family:var(--font-body); font-size:13px; color:var(--text-muted); text-decoration:none; font-weight:500">← @L["Action.Back"]</a>
+</div>
+
+@await Html.PartialAsync("~/Pages/Expenses/_ReportControls.cshtml", Model)
+
+@if (t.Unusual.Count > 0)
+{
+    <section class="insight-cards" aria-label="@L["Insights.Unusual"]" id="insight-unusual">
+        @foreach (var u in t.Unusual)
+        {
+            var up = u.DeltaCents > 0;
+            <div class="insight-card">
+                <div class="insight-card-title">@CategoryName(u.CategoryId)</div>
+                <div class="insight-card-value">@ReportCharts.Money(u.Cents)</div>
+                <div class="insight-card-sub">
+                    @if (u.IsNew)
+                    {
+                        @L["Insights.Unusual.New"]
+                    }
+                    else
+                    {
+                        @(up ? "▲" : "▼") @L[up ? "Insights.Unusual.Above" : "Insights.Unusual.Below",
+                            (Math.Abs(u.DeltaCents) / (decimal)u.AverageCents).ToString("P0", CultureInfo.CurrentCulture),
+                            ReportCharts.Money(u.AverageCents)]
+                    }
+                </div>
+            </div>
+        }
+    </section>
+}
+
+@if (t.Pace is { } pace)
+{
+    var lastActual = pace.Actual.LastOrDefault(a => a is not null);
+    var index = pace.Actual.ToList().FindLastIndex(a => a is not null);
+    <section class="app-card report-card" aria-labelledby="insight-pace-title">
+        <h2 class="report-card-title" id="insight-pace-title">@L["Insights.Pace"]</h2>
+        @if (pace.ComparisonMonths == 0)
+        {
+            <p class="mb-0">@L["Insights.Pace.NoHistory"]</p>
+        }
+        else
+        {
+            @if (index >= 0 && lastActual is { } so && pace.Average[index] > 0)
+            {
+                var diff = so - pace.Average[index];
+                <p class="report-hint" id="insight-pace-summary" style="margin:0 0 6px">
+                    @L[diff > 0 ? "Insights.Pace.Ahead" : "Insights.Pace.Behind", index + 1, ReportCharts.Money(Math.Abs(diff)), ReportCharts.Money(pace.Average[index])]
+                </p>
+            }
+            <div class="report-chart" style="height:220px" data-locale="@locale"
+                 data-chart="@InsightCharts.Pace(pace, Model.Period, L).ToJson()" role="img" aria-label="@L["Insights.Pace"]"></div>
+        }
+    </section>
+}
+
+<section class="app-card report-card" aria-labelledby="insight-overtime-title">
+    <h2 class="report-card-title" id="insight-overtime-title">@L["Insights.OverTime"]</h2>
+    @if (t.OverTime.Series.Count == 0)
+    {
+        <p class="mb-0">@L["Reports.Empty"]</p>
+    }
+    else
+    {
+        <div class="report-chart" style="height:300px" data-locale="@locale"
+             data-chart="@InsightCharts.OverTime(t.OverTime, categories, L).ToJson()" role="img" aria-label="@L["Insights.OverTime"]"></div>
+    }
+</section>
+
+<section class="app-card report-card" aria-labelledby="insight-top-title">
+    <h2 class="report-card-title" id="insight-top-title">@L["Insights.Top"]</h2>
+    @if (t.TopDescriptions.Count == 0)
+    {
+        <p class="mb-0">@L["Reports.Empty"]</p>
+    }
+    else
+    {
+        <table class="insight-table" id="insight-top">
+            <thead>
+                <tr><th>@L["Insights.Top.Description"]</th><th class="num">@L["Insights.Top.Times"]</th><th class="num">@L["Insights.Top.Average"]</th><th class="num">@L["Insights.Top.Total"]</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var d in t.TopDescriptions)
+                {
+                    <tr><td>@d.Description</td><td class="num">×@d.Count</td><td class="num">@ReportCharts.Money(d.AverageCents)</td><td class="num"><strong>@ReportCharts.Money(d.TotalCents)</strong></td></tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>
+
+@if (hasSpending)
+{
+    <section class="app-card report-card" aria-labelledby="insight-calendar-title">
+        <h2 class="report-card-title" id="insight-calendar-title">@L["Insights.Calendar"]</h2>
+        <div class="report-chart" style="height:@(InsightCharts.CalendarHeight(Model.Period))px" data-locale="@locale"
+             data-chart="@InsightCharts.Calendar(t.Days, Model.Period, L).ToJson()" role="img" aria-label="@L["Insights.Calendar"]"></div>
+        <p class="report-hint">@L["Insights.Calendar.Hint"]</p>
+    </section>
+
+    <section class="app-card report-card" aria-labelledby="insight-weekday-title">
+        <h2 class="report-card-title" id="insight-weekday-title">@L["Insights.Weekday"]</h2>
+        <div class="report-chart" style="height:200px" data-locale="@locale"
+             data-chart="@InsightCharts.Weekdays(t.Weekdays, L).ToJson()" role="img" aria-label="@L["Insights.Weekday"]"></div>
+    </section>
+}

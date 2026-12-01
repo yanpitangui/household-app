@@ -2464,3 +2464,19 @@ a.activity-chip:hover { color: var(--text-primary); border-color: rgba(184,168,1
 .commitment-progress { display: block; height: 4px; border-radius: 4px; background: var(--input-border); overflow: hidden; max-width: 220px; }
 .commitment-progress span { display: block; height: 100%; background: #3987e5; border-radius: 4px; }
 .commitment-paused { opacity: 0.55; }
+.report-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.report-tabs a { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--input-border); color: var(--text-secondary); font-size: 13px; text-decoration: none; }
+.report-tabs a:hover { color: var(--text-primary); border-color: var(--input-border-hover); }
+.report-tabs a.active { background: rgba(59,130,246,0.18); border-color: rgba(59,130,246,0.6); color: var(--text-primary); font-weight: 600; }
+.report-actions { display: flex; justify-content: flex-end; margin: -4px 0 10px; }
+.insight-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.insight-card { background: var(--card-bg); border: 1px solid var(--input-border); border-radius: 14px; padding: 12px 14px; }
+.insight-card-title { font-size: 13px; color: var(--text-primary); font-weight: 600; }
+.insight-card-value { font-size: 20px; font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.insight-card-sub { font-size: 12px; color: var(--text-secondary); }
+.insight-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.insight-table th { font-weight: 500; color: var(--text-secondary); font-size: 12px; padding: 4px 0; border-bottom: 1px solid var(--border-color); text-align: left; }
+.insight-table td { padding: 8px 0; border-bottom: 1px solid var(--border-color); color: var(--text-primary); }
+.insight-table tr:last-child td { border-bottom: none; }
+.insight-table .num { text-align: right; padding-left: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.insight-table td:first-child { overflow-wrap: anywhere; }
