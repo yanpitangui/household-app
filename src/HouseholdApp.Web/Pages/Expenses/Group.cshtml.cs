@@ -1,6 +1,8 @@
 using HouseholdApp.Application.Modules.Expenses.Application.Ports;
 using HouseholdApp.Application.Modules.Expenses.Application.Reports;
 using HouseholdApp.Application.Modules.Identity.Application.Ports;
+using HouseholdApp.Application.Modules.Expenses.Application.Export;
+using HouseholdApp.Web.Expenses;
 using HouseholdApp.Application.Shared.Authorization;
 using HouseholdApp.Application.Shared.Identity;
 using HouseholdApp.Web.Shared.Web;
@@ -15,7 +17,8 @@ public class ExpenseGroupModel(
     IExpenseCommands expenseCommands,
     IGroupSummaries groupSummaries,
     IExpenseCategories categories,
-    IUserQuery users) : HouseholdPageModel(currentUser, guard)
+    IUserQuery users,
+    IExpenseExport expenseExport) : HouseholdPageModel(currentUser, guard)
 {
     [BindProperty(SupportsGet = true)]
     public override Guid HouseholdId { get; set; }
@@ -58,6 +61,15 @@ public class ExpenseGroupModel(
         var names = (await users.GetByIdsAsync(summary.Members.Select(m => m.UserId)))
             .ToDictionary(u => u.Id, u => u.DisplayName);
         return Partial("_GroupSummary", new GroupSummaryViewModel(summary, cats, names));
+    }
+
+    /// <summary>This group as a Splitwise CSV (English), importable back into a group.</summary>
+    public async Task<IActionResult> OnGetExportAsync()
+    {
+        var group = (await expenseExport.GroupsAsync(HouseholdId, GroupId, ExpenseExportFiles.EnglishCategoryNames(Loc))).SingleOrDefault();
+        if (group is null) return NotFound();
+        return File(ExpenseExportFiles.Bytes(SplitwiseCsvWriter.Write(group)), "text/csv; charset=utf-8",
+            SplitwiseCsvWriter.FileName(group.GroupName, new HashSet<string>()));
     }
 
     public async Task<IActionResult> OnGetOlderAsync(string? cursor)

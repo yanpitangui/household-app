@@ -129,6 +129,9 @@ public static class SplitwiseCategoryDefaults
         ["pets"] = "pets", ["animais de estimacao"] = "pets",
         ["education"] = "education", ["educacao"] = "education",
         ["gifts"] = "gifts", ["presentes"] = "gifts",
+        // This app's own default names in English, so its exports come back into the same categories.
+        ["restaurants"] = "restaurants", ["transport"] = "transport", ["bills"] = "bills", ["health"] = "health",
+        ["leisure"] = "leisure", ["shopping"] = "shopping", ["travel"] = "travel", ["personal care"] = "personal",
     };
 
     /// <summary>

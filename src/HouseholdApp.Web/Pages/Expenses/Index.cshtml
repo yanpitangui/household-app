@@ -27,6 +27,10 @@
     <a asp-page="Reports" asp-route-householdId="@Model.HouseholdId" class="expenses-secondary-link">
         📊 @L["Reports.Title"]
     </a>
+    <a asp-page="Index" asp-page-handler="Export" asp-route-householdId="@Model.HouseholdId" class="expenses-secondary-link"
+       hx-boost="false" download id="export-all-link">
+        ⬇ @L["Expenses.ExportAll"]
+    </a>
     @if (Model.CanManage)
     {
         <a asp-page="Categories" asp-route-householdId="@Model.HouseholdId" class="expenses-secondary-link">

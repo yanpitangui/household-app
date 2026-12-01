@@ -30,6 +30,20 @@ public sealed class SplitwiseCsvParserTests
     }
 
     [Test]
+    public async Task Reads_the_english_layout_with_payments_and_total()
+    {
+        var result = SplitwiseCsvParser.Parse(
+            "Date,Description,Category,Cost,Currency,Ana Lima,Bruno Costa\n\n"
+            + "2025-11-02,Groceries,Groceries,100.00,BRL,50.00,-50.00\n"
+            + "2025-11-05,Bruno paid Ana,Payment,50.00,BRL,-50.00,50.00\n\n"
+            + ",Total balance,,,BRL,0.00,0.00\n");
+
+        await Assert.That(result.Errors.Count).IsEqualTo(0);
+        await Assert.That(result.File!.Rows[1].Kind).IsEqualTo(SplitwiseRowKind.Payment);
+        await Assert.That(result.File.ReportedNetCents.SequenceEqual([0L, 0L])).IsTrue();
+    }
+
+    [Test]
     public async Task Quoted_description_keeps_commas_and_escaped_quotes()
     {
         var result = SplitwiseCsvParser.Parse(Csv(
@@ -79,9 +93,9 @@ public sealed class SplitwiseCsvParserTests
     }
 
     [Test]
-    public async Task English_header_is_rejected()
+    public async Task An_unknown_header_language_is_rejected()
     {
-        var result = SplitwiseCsvParser.Parse("Date,Description,Category,Cost,Currency,A,B\n");
+        var result = SplitwiseCsvParser.Parse("Fecha,Descripción,Categoría,Costo,Moneda,A,B\n");
 
         await Assert.That(result.File).IsNull();
         await Assert.That(result.Errors[0].Code).IsEqualTo(ImportErrorCode.BadHeader);

@@ -72,6 +72,7 @@ public static class ExpensesModule
         services.AddScoped<IExpenseCategories, ExpenseCategoryService>();
         services.AddScoped<ICategoryFill, CategoryFillService>();
         services.AddScoped<IExpenseReports, ExpenseReportService>();
+        services.AddScoped<IExpenseExport, ExpenseExportService>();
         services.AddScoped<IGroupSummaries, GroupSummaryService>();
         services.Decorate<IGroupSummaries, CachingGroupSummaries>();
         services.AddEventHandler<ExpenseRecorded, ExpenseSummaryCacheInvalidationHandler>();

@@ -34,6 +34,8 @@
          hx-trigger="toggle once" hx-target="find .group-summary-body">
     <summary>📋 @L["Expenses.Group.Summary"]</summary>
     <div class="group-summary-body"><span class="group-summary-loading">…</span></div>
+    <a href="/h/@Model.HouseholdId/Expenses/Groups/@Model.GroupId?handler=Export" class="group-export-link"
+       hx-boost="false" download id="group-export-link">⬇ @L["Expenses.Group.Export"]</a>
 </details>
 
 <a href="/h/@Model.HouseholdId/expenses/settle?group=@Model.GroupId" class="expenses-settle-btn">

@@ -4,16 +4,22 @@ using System.Text;
 namespace HouseholdApp.Application.Modules.Expenses.Application.Import;
 
 /// <summary>
-/// Reads a Splitwise group export ("Export as spreadsheet", pt-BR locale): fixed columns
-/// Data,Descrição,Categoria,Custo,Moeda followed by one net-amount column per person, and a
-/// closing "Saldo total" row with Splitwise's own balance.
+/// Reads a Splitwise group export ("Export as spreadsheet", pt-BR or English locale, and this app's own exports):
+/// fixed columns Data,Descrição,Categoria,Custo,Moeda (Date,Description,Category,Cost,Currency) followed by one
+/// net-amount column per person, and a closing "Saldo total" ("Total balance") row with Splitwise's own balance.
 /// </summary>
 public static class SplitwiseCsvParser
 {
-    private static readonly string[] FixedColumns = ["Data", "Descrição", "Categoria", "Custo", "Moeda"];
+    private sealed record Layout(string[] FixedColumns, string PaymentCategory, string TotalDescription);
+
+    private static readonly Layout[] Layouts =
+    [
+        new(["Data", "Descrição", "Categoria", "Custo", "Moeda"], "Pagamento", "Saldo total"),
+        new(["Date", "Description", "Category", "Cost", "Currency"], "Payment", "Total balance"),
+    ];
+
+    private const int FixedColumnCount = 5;
     private const int PersonColumns = 2;
-    private const string PaymentCategory = "Pagamento";
-    private const string TotalDescription = "Saldo total";
     private const string SupportedCurrency = "BRL";
     private const decimal MaxAmount = 1_000_000_000m;
 
@@ -25,11 +31,12 @@ public static class SplitwiseCsvParser
         if (records.Count == 0) return new ParseResult(null, [new ImportError(ImportErrorCode.Empty)]);
 
         var header = records[0];
-        if (header.Fields.Count != FixedColumns.Length + PersonColumns
-            || !header.Fields.Take(FixedColumns.Length).Select(f => f.Trim()).SequenceEqual(FixedColumns))
+        var layout = Layouts.FirstOrDefault(l =>
+            header.Fields.Take(FixedColumnCount).Select(f => f.Trim()).SequenceEqual(l.FixedColumns));
+        if (layout is null || header.Fields.Count != FixedColumnCount + PersonColumns)
             return new ParseResult(null, [new ImportError(ImportErrorCode.BadHeader, header.Line)]);
 
-        var people = header.Fields.Skip(FixedColumns.Length).Select(f => f.Trim()).ToList();
+        var people = header.Fields.Skip(FixedColumnCount).Select(f => f.Trim()).ToList();
         if (people.Any(p => p.Length == 0))
             return new ParseResult(null, [new ImportError(ImportErrorCode.BadHeader, header.Line)]);
 
@@ -57,7 +64,7 @@ public static class SplitwiseCsvParser
             var netErrors = new List<ImportError>();
             for (var i = 0; i < PersonColumns; i++)
             {
-                var netError = TryParseCents(f[FixedColumns.Length + i], record.Line, out nets[i]);
+                var netError = TryParseCents(f[FixedColumnCount + i], record.Line, out nets[i]);
                 if (netError is not null) netErrors.Add(netError);
             }
             if (netErrors.Count > 0)
@@ -67,7 +74,7 @@ public static class SplitwiseCsvParser
             }
 
             var description = f[1].Trim();
-            if (description == TotalDescription && f[3].Trim().Length == 0)
+            if (description == layout.TotalDescription && f[3].Trim().Length == 0)
             {
                 if (reported is not null)
                 {
@@ -92,7 +99,7 @@ public static class SplitwiseCsvParser
             }
 
             var category = f[2].Trim();
-            var kind = category == PaymentCategory ? SplitwiseRowKind.Payment : SplitwiseRowKind.Expense;
+            var kind = category == layout.PaymentCategory ? SplitwiseRowKind.Payment : SplitwiseRowKind.Expense;
             rows.Add(new SplitwiseRow(record.Line, date, description, kind, cost, nets, category));
         }
 

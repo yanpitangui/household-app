@@ -18,7 +18,7 @@ public static class ExpenseDocumentStore
     private static readonly ConcurrentDictionary<(string, string), Lazy<IDocumentStore>> Stores = new();
 
     public static IDocumentStore For(string connectionString, string schema = "expenses") => Stores
-        .GetOrAdd((connectionString, schema), key => new Lazy<IDocumentStore>(() => DocumentStore.For(opts =>
+        .GetOrAdd((connectionString, schema), key => new Lazy<IDocumentStore>(() => Created(DocumentStore.For(opts =>
         {
             opts.Connection(key.Item1);
             opts.DatabaseSchemaName = key.Item2;
@@ -48,6 +48,13 @@ public static class ExpenseDocumentStore
             opts.Schema.For<ActivityEntry>().Index(x => x.RecurringExpenseId);
             opts.Schema.For<RecurringExpenseDocument>().Index(x => x.HouseholdId).Index(x => x.NextOccurrenceAt);
             opts.AutoCreateSchemaObjects = AutoCreate.All;
-        })))
+        }))))
         .Value;
+
+    // Every table exists before the first test uses the store, so parallel first writes never race on lazy DDL.
+    private static IDocumentStore Created(DocumentStore store)
+    {
+        store.Storage.ApplyAllConfiguredChangesToDatabaseAsync().GetAwaiter().GetResult();
+        return store;
+    }
 }

@@ -1424,4 +1424,10 @@
   <data name="Year.Settlements" xml:space="preserve">
     <value>{0} settlements · {1} paid back</value>
   </data>
+  <data name="Expenses.ExportAll" xml:space="preserve">
+    <value>Export all</value>
+  </data>
+  <data name="Expenses.Group.Export" xml:space="preserve">
+    <value>Export CSV (Splitwise format)</value>
+  </data>
 </root>
