@@ -22,7 +22,6 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 11.0.x
-          dotnet-quality: preview
 
       - name: Restore
         run: |
@@ -62,7 +61,6 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 11.0.x
-          dotnet-quality: preview
 
       - name: Restore
         run: dotnet restore tests/HouseholdApp.E2ETests/HouseholdApp.E2ETests.csproj
