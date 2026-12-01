@@ -6,6 +6,23 @@ namespace HouseholdApp.E2ETests.Tests;
 [ClassDataSource<PlaywrightFixture>(Shared = SharedType.PerClass)]
 public class ExpenseReportsTests(PlaywrightFixture pw)
 {
+    // Clicks just inside the end of bar <paramref name="index"/> of a horizontal bar chart.
+    private static async Task ClickBarAsync(IPage page, string chartSelector, int index)
+    {
+        var chart = page.Locator(chartSelector);
+        await chart.Locator("svg").WaitForAsync();
+        await chart.ScrollIntoViewIfNeededAsync();
+        var point = await chart.EvaluateAsync<double[]>("""
+            (el, i) => {
+                const c = echarts.getInstanceByDom(el);
+                const [x, y] = c.convertToPixel({ seriesIndex: 0 }, [c.getOption().series[0].data[i].value, i]);
+                const box = el.getBoundingClientRect();
+                return [box.left + x - 6, box.top + y];
+            }
+            """, index);
+        await page.Mouse.ClickAsync((float)point[0], (float)point[1]);
+    }
+
     [Test]
     public async Task Report_shows_the_month_total_and_a_category_bar_lists_its_expenses()
     {
@@ -20,21 +37,9 @@ public class ExpenseReportsTests(PlaywrightFixture pw)
         await page.RunAndWaitForNavigationAsync(() => page.ClickAsync("a.expenses-secondary-link:has-text('Reports')"));
 
         await Assert.That(await page.Locator("#report-total").InnerTextAsync()).Contains("150.00");
-        var categoryChart = page.Locator("#report-cat-title + .report-chart");
-        await categoryChart.Locator("svg").WaitForAsync();
-        await categoryChart.ScrollIntoViewIfNeededAsync();
 
-        // The only category bar is "No category"; click inside it at its end.
-        var point = await page.EvaluateAsync<double[]>("""
-            () => {
-                const el = document.querySelector('#report-cat-title + .report-chart');
-                const chart = echarts.getInstanceByDom(el);
-                const [x, y] = chart.convertToPixel({ seriesIndex: 0 }, [chart.getOption().series[0].data[0].value, 0]);
-                const box = el.getBoundingClientRect();
-                return [box.left + x - 6, box.top + y];
-            }
-            """);
-        await page.Mouse.ClickAsync((float)point[0], (float)point[1]);
+        // The only category bar is "No category".
+        await ClickBarAsync(page, "#report-cat-title + .report-chart", 0);
 
         var drill = page.Locator("#report-expenses");
         await drill.WaitForAsync();
@@ -60,5 +65,34 @@ public class ExpenseReportsTests(PlaywrightFixture pw)
 
         await Assert.That(await page.Locator("#report-total").InnerTextAsync()).Contains("50.00");
         await Assert.That(await page.Locator(".report-members").InnerTextAsync()).Contains("paid R$ 100.00");
+    }
+
+    [Test]
+    public async Task By_type_lists_installments_and_commitments_show_the_plan_ahead()
+    {
+        await using var ctx = await pw.NewAuthenticatedContextAsync();
+        var householdId = await pw.CreateHouseholdAsync(ctx, $"Rep HH {Guid.NewGuid().ToString("N")[..8]}");
+        var page = await ctx.NewTrackedPageAsync();
+        var groupId = await page.CreateGroupAsync(pw.AppUrl, householdId, "Home");
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        // 4 x R$ 100 from today: the first is recorded now, three stay ahead.
+        await InstallmentPlansTests.RecordPlanAsync(page, pw.AppUrl, householdId, groupId, "Sofa", "400", 4, today);
+
+        await page.GotoAsync($"{pw.AppUrl}/h/{householdId}/expenses/reports");
+        await ClickBarAsync(page, "#report-type-title + .report-chart", 0);
+        var drill = page.Locator("#report-expenses");
+        await drill.WaitForAsync();
+        await Assert.That(await drill.InnerTextAsync()).Contains("Installments").And.Contains("Sofa");
+
+        await page.RunAndWaitForNavigationAsync(() => page.ClickAsync(".report-link"));
+        var plans = page.Locator("#commitment-plans");
+        await Assert.That(await plans.InnerTextAsync()).Contains("Sofa").And.Contains("1/4").And.Contains("R$ 300.00 left");
+        await Assert.That(await page.Locator("#commitments-next12").InnerTextAsync()).Contains("300.00");
+
+        if (Environment.GetEnvironmentVariable("E2E_SCREENSHOT_DIR") is { Length: > 0 } dir)
+        {
+            await page.WaitForTimeoutAsync(800); // let the bars finish growing
+            await page.ScreenshotAsync(new() { Path = Path.Combine(dir, "commitments.png"), FullPage = true });
+        }
     }
 }

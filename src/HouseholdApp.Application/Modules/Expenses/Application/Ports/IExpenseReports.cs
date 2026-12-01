@@ -1,4 +1,5 @@
 using HouseholdApp.Application.Modules.Expenses.Application.Reports;
+using HouseholdApp.Application.Shared.Domain;
 
 namespace HouseholdApp.Application.Modules.Expenses.Application.Ports;
 
@@ -15,7 +16,8 @@ public sealed record ExpenseReport(
     IReadOnlyList<MemberSpendRow> Members);
 
 /// <summary>What the drill-down lists: one category (null CategoryId with Uncategorized = no category) or one group.</summary>
-public sealed record ReportFilter(Guid? CategoryId = null, bool Uncategorized = false, Guid? GroupId = null);
+public sealed record ReportFilter(
+    Guid? CategoryId = null, bool Uncategorized = false, Guid? GroupId = null, ExpenseKind? Kind = null);
 
 /// <summary>An expense in a drill-down; Cents is what it counts for in the perspective, TotalCents its full cost.</summary>
 public sealed record ReportExpense(
@@ -31,4 +33,34 @@ public interface IExpenseReports
     Task<IReadOnlyList<ReportExpense>> ListExpensesAsync(
         Guid householdId, Guid viewerId, ReportPeriod period, ReportPerspective perspective, ReportFilter filter,
         CancellationToken ct = default);
+
+    /// <summary>What active plans and recurring templates of live groups will create over the next 12 months.</summary>
+    Task<CommitmentsReport> GetCommitmentsAsync(
+        Guid householdId, Guid viewerId, ReportPerspective perspective, CancellationToken ct = default);
+}
+
+/// <summary>One calendar month ahead; amounts are in the requested perspective.</summary>
+public sealed record CommitmentMonth(DateOnly Month, long InstallmentCents, long RecurringCents, IReadOnlyList<CommittedItem> Items)
+{
+    public long TotalCents => InstallmentCents + RecurringCents;
+}
+
+/// <summary>An active installment plan: Done of Count installments recorded, the next one's amount and what remains.</summary>
+public sealed record PlanProgress(
+    Guid PlanId, string Description, string GroupIcon, int Done, int Count, long NextCents, long RemainingCents, DateOnly EndDate);
+
+/// <summary>A recurring template's cost per occurrence, per month and per year; paused ones are shown but never counted.</summary>
+public sealed record RecurringCost(
+    Guid Id, string Description, string GroupIcon, RecurrenceFrequency Frequency, long AmountCents, long MonthlyCents,
+    long YearlyCents, bool IsPaused);
+
+public sealed record CommitmentsReport(
+    ReportPerspective Perspective,
+    long MonthlyFixedCents,
+    IReadOnlyList<CommitmentMonth> Months,
+    IReadOnlyList<PlanProgress> Plans,
+    IReadOnlyList<RecurringCost> Recurring)
+{
+    public long NextTwelveMonthsCents => Months.Sum(m => m.TotalCents);
+    public long YearlyRecurringCents => Recurring.Where(r => !r.IsPaused).Sum(r => r.YearlyCents);
 }

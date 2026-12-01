@@ -3,7 +3,7 @@
 window.householdApp ??= {};
 
 (() => {
-    if (window.householdApp.chartsBound || !window.echarts) return;
+    if (window.householdApp.chartsBound) return;
     window.householdApp.chartsBound = true;
 
     const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -30,14 +30,15 @@ window.householdApp ??= {};
         },
     });
 
-    let themeRegistered = false;
+    // A boosted navigation runs echarts.min.js again and replaces window.echarts, so the theme follows the instance.
+    let themedEcharts = null;
     const charts = new Map();
 
     function init(el) {
-        if (charts.has(el)) return;
-        if (!themeRegistered) {
+        if (charts.has(el) || !window.echarts) return;
+        if (themedEcharts !== window.echarts) {
             echarts.registerTheme('household', theme());
-            themeRegistered = true;
+            themedEcharts = window.echarts;
         }
         const spec = JSON.parse(el.dataset.chart);
         const locale = (el.dataset.locale || '').toLowerCase().startsWith('pt') ? 'PT-br' : 'EN';
@@ -59,6 +60,7 @@ window.householdApp ??= {};
                 if (axis && axis.type === 'value') axis.axisLabel = { ...(axis.axisLabel || {}), formatter: (v) => compact.format(v) };
             }
         }
+        option.animationDuration ??= 400;
         chart.setOption(option);
 
         if (spec.clicks) {

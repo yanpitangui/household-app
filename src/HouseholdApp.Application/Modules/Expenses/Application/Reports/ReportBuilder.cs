@@ -5,12 +5,14 @@ namespace HouseholdApp.Application.Modules.Expenses.Application.Reports;
 /// <summary>An expense as reports see it: non-voided, in a group that still exists.</summary>
 public sealed record ReportRow(
     Guid Id, string Description, DateOnly Date, long TotalCents, IReadOnlyList<FundingSource> FundingSources,
-    IReadOnlyList<Allocation> Allocations, Guid GroupId, Guid? CategoryId);
+    IReadOnlyList<Allocation> Allocations, Guid GroupId, Guid? CategoryId, ExpenseKind Kind = ExpenseKind.OneOff);
 
 public sealed record TrendPoint(ReportPeriod Period, long Cents, long PriorYearCents);
 
 /// <summary>One bar of a breakdown; a null <see cref="Id"/> is "no category".</summary>
 public sealed record Slice(Guid? Id, long Cents, int Count);
+
+public sealed record TypeSlice(ExpenseKind Kind, long Cents, int Count);
 
 public sealed record MemberSpend(Guid UserId, long PaidCents, long ShareCents);
 
@@ -25,7 +27,8 @@ public sealed record ReportTotals(
     IReadOnlyList<TrendPoint> Trend,
     IReadOnlyList<Slice> ByCategory,
     IReadOnlyList<Slice> ByGroup,
-    IReadOnlyList<MemberSpend> Members);
+    IReadOnlyList<MemberSpend> Members,
+    IReadOnlyList<TypeSlice> ByType);
 
 /// <summary>Aggregates expense rows into one report; pure so period and perspective rules are tested without a database.</summary>
 public static class ReportBuilder
@@ -79,6 +82,10 @@ public static class ReportBuilder
 
         return new ReportTotals(
             period, perspective, total, inPeriod.Count, Sum(period.Previous), Sum(period.SameLastYear), average, trend,
-            Slices(inPeriod, r => r.CategoryId), Slices(inPeriod, r => r.GroupId), members);
+            Slices(inPeriod, r => r.CategoryId), Slices(inPeriod, r => r.GroupId), members,
+            inPeriod.GroupBy(x => x.Row.Kind)
+                .Select(g => new TypeSlice(g.Key, g.Sum(x => x.Cents), g.Count()))
+                .OrderByDescending(t => t.Cents).ThenBy(t => t.Kind)
+                .ToList());
     }
 }

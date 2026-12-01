@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using HouseholdApp.Application.Modules.Expenses.Application.Ports;
 using HouseholdApp.Application.Modules.Expenses.Application.Reports;
+using HouseholdApp.Application.Shared.Domain;
 using HouseholdApp.Web.Shared.Localization;
 using Microsoft.Extensions.Localization;
 
@@ -167,6 +168,50 @@ public static class ReportCharts
             ],
             MoneyAxis: true);
     }
+
+    /// <summary>The next 12 months, each bar split into installments and recurring; clicking selects nothing.</summary>
+    public static ChartSpec Commitments(CommitmentsReport report, IStringLocalizer l)
+    {
+        var months = report.Months;
+        var installments = l["Reports.Kind.Installment"].Value;
+        var recurring = l["Reports.Kind.Recurring"].Value;
+        string Month(DateOnly m) => m.ToString("MMM yy", CultureInfo.CurrentCulture).Replace(".", "");
+        // Stacked segments: a 2px surface-colored border separates the two fills.
+        object Bar(string name, string color, Func<CommitmentMonth, long> cents, bool top) => new
+        {
+            name, type = "bar", stack = "total", barMaxWidth = 28,
+            itemStyle = new { color, borderColor = "#18130f", borderWidth = 1, borderRadius = top ? new[] { 4, 4, 0, 0 } : new[] { 0, 0, 0, 0 } },
+            // An empty month draws no segment, so its border doesn't leave a mark on the baseline.
+            data = months.Select(m => cents(m) == 0 ? (decimal?)null : cents(m) / 100m).ToList(),
+        };
+        var option = new
+        {
+            grid = new { left = 8, right = 8, top = 36, bottom = 4, containLabel = true },
+            legend = new { top = 0, left = 0, data = new[] { installments, recurring } },
+            tooltip = new { trigger = "axis", axisPointer = new { type = "shadow" } },
+            xAxis = new { type = "category", data = months.Select(m => Month(m.Month)).ToList() },
+            yAxis = new { type = "value" },
+            series = new[]
+            {
+                Bar(installments, Blue, m => m.InstallmentCents, top: false),
+                Bar(recurring, Orange, m => m.RecurringCents, top: true),
+            },
+        };
+        return new ChartSpec(
+            option,
+            [
+                months.Select(m => $"{m.Month.ToString("Y", CultureInfo.CurrentCulture)} · {installments}: {Money(m.InstallmentCents)}").ToList(),
+                months.Select(m => $"{recurring}: {Money(m.RecurringCents)} · {l["Reports.Commitments.MonthTotal", Money(m.TotalCents)]}").ToList(),
+            ],
+            MoneyAxis: true);
+    }
+
+    public static string KindLabel(ExpenseKind kind, IStringLocalizer l) => kind switch
+    {
+        ExpenseKind.Recurring => "🔁 " + l["Reports.Kind.Recurring"].Value,
+        ExpenseKind.Installment => "📆 " + l["Reports.Kind.Installment"].Value,
+        _ => "✋ " + l["Reports.Kind.OneOff"].Value,
+    };
 
     public static string CategoryLabel(CategorySlice s, IStringLocalizer l) =>
         s.Category is { } c ? $"{c.Icon} {l.CategoryName(c)}" : l["Expenses.Category.None"].Value;

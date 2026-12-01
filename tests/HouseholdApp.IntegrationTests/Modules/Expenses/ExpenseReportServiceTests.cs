@@ -1,7 +1,9 @@
 using HouseholdApp.Application.Modules.Expenses.Application.Operations;
 using HouseholdApp.Application.Modules.Expenses.Application.Ports;
 using HouseholdApp.Application.Modules.Expenses.Application.Reports;
+using HouseholdApp.Application.Modules.Expenses.Domain;
 using HouseholdApp.Application.Modules.Identity.Application.Ports;
+using HouseholdApp.Application.Shared.Domain;
 using HouseholdApp.IntegrationTests.Infrastructure;
 using Marten;
 using Microsoft.Extensions.Time.Testing;
@@ -26,7 +28,7 @@ public sealed class ExpenseReportServiceTests(PostgresFixture db)
         var users = Substitute.For<IUserQuery>();
         users.GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns(
             [new UserProfile(Ana, "ana", "ana@example.com", "Ana", null), new UserProfile(Bia, "bia", "bia@example.com", "Bia", null)]);
-        return new(s, users, new FakeHouseholdClock(new FakeTimeProvider(Now)));
+        return new(s, users, new FakeHouseholdClock(new FakeTimeProvider(Now)), new FakeTimeProvider(Now));
     }
 
     private static Task<Guid> RecordAsync(ExpenseCommandService sut, Guid household, Guid group, string description,
@@ -84,5 +86,46 @@ public sealed class ExpenseReportServiceTests(PostgresFixture db)
         var items = await Sut(qs).ListExpensesAsync(household, Ana, Nov, ReportPerspective.Household, new ReportFilter(GroupId: home));
 
         await Assert.That(items.Select(i => i.Description)).IsEquivalentTo(["Big", "Small"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Commitments_project_active_plans_and_templates_of_live_groups()
+    {
+        var household = Guid.NewGuid();
+        var home = Guid.NewGuid();
+        var gone = Guid.NewGuid();
+        await ExpenseTestData.SeedGroupAsync(Store, household, home, "Home");
+        await ExpenseTestData.SeedGroupAsync(Store, household, gone, "Gone");
+        var today = DateOnly.FromDateTime(Now.UtcDateTime);
+        await using var session = Store.LightweightSession();
+
+        // 4 x R$ 100 starting next month, split evenly.
+        var plan = InstallmentPlan.Create(household, home, "Sofá", Ana, 40000, 0, 4, today, today.AddMonths(1),
+            [new Allocation(Ana, 20000), new Allocation(Bia, 20000)], today, Now, Ana);
+        session.Events.StartStream(plan.Id, plan.DomainEvents.ToArray());
+        var rent = RecurringExpense.Create(household, home, "Aluguel", [new FundingSource(Ana, 200000)],
+            [new Allocation(Ana, 100000), new Allocation(Bia, 100000)],
+            new RecurrenceSchedule(RecurrenceFrequency.Monthly, today.AddDays(5), new TimeOnly(12, 0)), TimeZoneInfo.Utc,
+            catchUp: false, Now, Ana);
+        session.Events.StartStream(rent.Id, rent.DomainEvents.ToArray());
+        var elsewhere = RecurringExpense.Create(household, gone, "Gym", [new FundingSource(Ana, 9900)], [new Allocation(Ana, 9900)],
+            new RecurrenceSchedule(RecurrenceFrequency.Monthly, today.AddDays(5), new TimeOnly(12, 0)), TimeZoneInfo.Utc,
+            catchUp: false, Now, Ana);
+        session.Events.StartStream(elsewhere.Id, elsewhere.DomainEvents.ToArray());
+        await session.SaveChangesAsync();
+        await Commands(session).DeleteExpenseGroupAsync(household, gone);
+
+        await using var qs = Store.QuerySession();
+        var report = await Sut(qs).GetCommitmentsAsync(household, Ana, ReportPerspective.Household);
+        var mine = await Sut(qs).GetCommitmentsAsync(household, Ana, ReportPerspective.Me);
+
+        await Assert.That(report.Months.Count).IsEqualTo(12);
+        await Assert.That(report.Months.Sum(m => m.InstallmentCents)).IsEqualTo(40000);
+        await Assert.That(report.Months.Sum(m => m.RecurringCents)).IsEqualTo(12 * 200000);
+        await Assert.That(report.Plans.Single().RemainingCents).IsEqualTo(40000);
+        await Assert.That(report.Plans.Single().Done).IsEqualTo(0);
+        await Assert.That(report.Recurring.Single().Description).IsEqualTo("Aluguel");
+        await Assert.That(report.MonthlyFixedCents).IsEqualTo(200000 + 10000);
+        await Assert.That(mine.NextTwelveMonthsCents).IsEqualTo(report.NextTwelveMonthsCents / 2);
     }
 }

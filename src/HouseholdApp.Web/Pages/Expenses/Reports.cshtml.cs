@@ -41,11 +41,12 @@ public class ExpenseReportsModel(
     }
 
     /// <summary>The drill-down below the charts: the period's expenses in one category or group, largest first.</summary>
-    public async Task<IActionResult> OnGetExpensesAsync(Guid? categoryId, bool uncategorized, Guid? groupId, string? title)
+    public async Task<IActionResult> OnGetExpensesAsync(
+        Guid? categoryId, bool uncategorized, Guid? groupId, ExpenseKind? kind, string? title)
     {
         await ResolveAsync();
         var items = await reports.ListExpensesAsync(
-            HouseholdId, CurrentUserId, Period, Perspective, new ReportFilter(categoryId, uncategorized, groupId));
+            HouseholdId, CurrentUserId, Period, Perspective, new ReportFilter(categoryId, uncategorized, groupId, kind));
         return Partial("_ReportExpenses", new ReportExpensesViewModel(HouseholdId, title ?? "", items, Perspective));
     }
 
@@ -66,7 +67,8 @@ public class ExpenseReportsModel(
         })!;
     }
 
-    public string ExpensesLink(Guid? categoryId = null, bool uncategorized = false, Guid? groupId = null, string? title = null) =>
+    public string ExpensesLink(
+        Guid? categoryId = null, bool uncategorized = false, Guid? groupId = null, ExpenseKind? kind = null, string? title = null) =>
         Url.Page("Reports", "Expenses", new
         {
             householdId = HouseholdId,
@@ -76,6 +78,7 @@ public class ExpenseReportsModel(
             categoryId,
             uncategorized = uncategorized ? true : (bool?)null,
             groupId,
+            kind,
             title
         })!;
 

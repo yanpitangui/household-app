@@ -1073,4 +1073,76 @@
   <data name="Reports.OfTotal" xml:space="preserve">
     <value>de {0}</value>
   </data>
+  <data name="Reports.ByType" xml:space="preserve">
+    <value>Por tipo</value>
+  </data>
+  <data name="Reports.Kind.Recurring" xml:space="preserve">
+    <value>Recorrente</value>
+  </data>
+  <data name="Reports.Kind.Installment" xml:space="preserve">
+    <value>Parcelas</value>
+  </data>
+  <data name="Reports.Kind.OneOff" xml:space="preserve">
+    <value>Avulsa</value>
+  </data>
+  <data name="Reports.SeeCommitments" xml:space="preserve">
+    <value>Ver o que já está comprometido</value>
+  </data>
+  <data name="Reports.Commitments.Title" xml:space="preserve">
+    <value>Compromissos</value>
+  </data>
+  <data name="Reports.Commitments.Intro" xml:space="preserve">
+    <value>Parcelas e despesas recorrentes que serão criadas nos próximos 12 meses. Nada disso entra no saldo ainda.</value>
+  </data>
+  <data name="Reports.Commitments.MonthlyFixed" xml:space="preserve">
+    <value>Fixo por mês</value>
+  </data>
+  <data name="Reports.Commitments.MonthlyFixedSub" xml:space="preserve">
+    <value>recorrentes + parcelas atuais</value>
+  </data>
+  <data name="Reports.Commitments.RestOfMonth" xml:space="preserve">
+    <value>Resto deste mês</value>
+  </data>
+  <data name="Reports.Commitments.NextMonth" xml:space="preserve">
+    <value>próximo mês {0}</value>
+  </data>
+  <data name="Reports.Commitments.Next12" xml:space="preserve">
+    <value>Próximos 12 meses</value>
+  </data>
+  <data name="Reports.Commitments.ByMonth" xml:space="preserve">
+    <value>Comprometido por mês</value>
+  </data>
+  <data name="Reports.Commitments.MonthTotal" xml:space="preserve">
+    <value>total {0}</value>
+  </data>
+  <data name="Reports.Commitments.None" xml:space="preserve">
+    <value>Nada comprometido à frente.</value>
+  </data>
+  <data name="Reports.Commitments.Plans" xml:space="preserve">
+    <value>Parcelamentos</value>
+  </data>
+  <data name="Reports.Commitments.NoPlans" xml:space="preserve">
+    <value>Nenhum parcelamento ativo.</value>
+  </data>
+  <data name="Reports.Commitments.PlanMeta" xml:space="preserve">
+    <value>{0}/{1} registradas · termina em {2}</value>
+  </data>
+  <data name="Reports.Commitments.PerMonth" xml:space="preserve">
+    <value>{0}/mês</value>
+  </data>
+  <data name="Reports.Commitments.PerYear" xml:space="preserve">
+    <value>{0}/ano</value>
+  </data>
+  <data name="Reports.Commitments.Remaining" xml:space="preserve">
+    <value>faltam {0}</value>
+  </data>
+  <data name="Reports.Commitments.Recurring" xml:space="preserve">
+    <value>Custos recorrentes</value>
+  </data>
+  <data name="Reports.Commitments.NoRecurring" xml:space="preserve">
+    <value>Nenhuma despesa recorrente.</value>
+  </data>
+  <data name="Reports.Commitments.Paused" xml:space="preserve">
+    <value>pausada, não contada</value>
+  </data>
 </root>

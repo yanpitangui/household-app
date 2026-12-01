@@ -1073,4 +1073,76 @@
   <data name="Reports.OfTotal" xml:space="preserve">
     <value>of {0}</value>
   </data>
+  <data name="Reports.ByType" xml:space="preserve">
+    <value>By type</value>
+  </data>
+  <data name="Reports.Kind.Recurring" xml:space="preserve">
+    <value>Recurring</value>
+  </data>
+  <data name="Reports.Kind.Installment" xml:space="preserve">
+    <value>Installments</value>
+  </data>
+  <data name="Reports.Kind.OneOff" xml:space="preserve">
+    <value>One-off</value>
+  </data>
+  <data name="Reports.SeeCommitments" xml:space="preserve">
+    <value>See what's already committed</value>
+  </data>
+  <data name="Reports.Commitments.Title" xml:space="preserve">
+    <value>Commitments</value>
+  </data>
+  <data name="Reports.Commitments.Intro" xml:space="preserve">
+    <value>Installments and recurring expenses that will be created over the next 12 months. Nothing here is in a balance yet.</value>
+  </data>
+  <data name="Reports.Commitments.MonthlyFixed" xml:space="preserve">
+    <value>Fixed per month</value>
+  </data>
+  <data name="Reports.Commitments.MonthlyFixedSub" xml:space="preserve">
+    <value>recurring + current installments</value>
+  </data>
+  <data name="Reports.Commitments.RestOfMonth" xml:space="preserve">
+    <value>Rest of this month</value>
+  </data>
+  <data name="Reports.Commitments.NextMonth" xml:space="preserve">
+    <value>next month {0}</value>
+  </data>
+  <data name="Reports.Commitments.Next12" xml:space="preserve">
+    <value>Next 12 months</value>
+  </data>
+  <data name="Reports.Commitments.ByMonth" xml:space="preserve">
+    <value>Committed per month</value>
+  </data>
+  <data name="Reports.Commitments.MonthTotal" xml:space="preserve">
+    <value>total {0}</value>
+  </data>
+  <data name="Reports.Commitments.None" xml:space="preserve">
+    <value>Nothing committed ahead.</value>
+  </data>
+  <data name="Reports.Commitments.Plans" xml:space="preserve">
+    <value>Installment plans</value>
+  </data>
+  <data name="Reports.Commitments.NoPlans" xml:space="preserve">
+    <value>No active installment plans.</value>
+  </data>
+  <data name="Reports.Commitments.PlanMeta" xml:space="preserve">
+    <value>{0}/{1} recorded · ends {2}</value>
+  </data>
+  <data name="Reports.Commitments.PerMonth" xml:space="preserve">
+    <value>{0}/mo</value>
+  </data>
+  <data name="Reports.Commitments.PerYear" xml:space="preserve">
+    <value>{0}/yr</value>
+  </data>
+  <data name="Reports.Commitments.Remaining" xml:space="preserve">
+    <value>{0} left</value>
+  </data>
+  <data name="Reports.Commitments.Recurring" xml:space="preserve">
+    <value>Recurring costs</value>
+  </data>
+  <data name="Reports.Commitments.NoRecurring" xml:space="preserve">
+    <value>No recurring expenses.</value>
+  </data>
+  <data name="Reports.Commitments.Paused" xml:space="preserve">
+    <value>paused, not counted</value>
+  </data>
 </root>

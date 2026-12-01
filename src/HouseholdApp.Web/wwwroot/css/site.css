@@ -2451,3 +2451,16 @@ a.activity-chip:hover { color: var(--text-primary); border-color: rgba(184,168,1
 .report-expense-desc { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .report-expense-meta { font-size: 12px; color: var(--text-secondary); }
 .report-expense-amount { display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.report-link { display: inline-block; margin-top: 8px; font-size: 13px; color: var(--accent-expenses); text-decoration: none; }
+.commitment-list { list-style: none; padding: 0; margin: 0; }
+.commitment-list li { border-bottom: 1px solid var(--border-color); }
+.commitment-list li:last-child { border-bottom: none; }
+.commitment-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; color: var(--text-primary); text-decoration: none; }
+.commitment-row:hover { color: var(--text-primary); }
+.commitment-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.commitment-desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.commitment-meta { font-size: 12px; color: var(--text-secondary); font-weight: 400; }
+.commitment-amount { display: flex; flex-direction: column; align-items: flex-end; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.commitment-progress { display: block; height: 4px; border-radius: 4px; background: var(--input-border); overflow: hidden; max-width: 220px; }
+.commitment-progress span { display: block; height: 100%; background: #3987e5; border-radius: 4px; }
+.commitment-paused { opacity: 0.55; }
