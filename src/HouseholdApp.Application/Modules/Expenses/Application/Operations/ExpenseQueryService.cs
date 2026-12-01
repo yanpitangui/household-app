@@ -617,37 +617,13 @@ public sealed class ExpenseQueryService(
             .OrderByDescending(e => e.Date).ThenByDescending(e => e.RecordedAt)
             .Select(e => new { e.Description, e.CategoryId })
             .ToListAsync(ct);
-        var match = candidates.FirstOrDefault(c => DescriptionKey.For(c.Description) == key)?.CategoryId;
+        // Same spelling first, then the same stem ("Faxina 12/12" follows "Faxina").
+        var stem = DescriptionStem.For(description);
+        var match = (candidates.FirstOrDefault(c => DescriptionKey.For(c.Description) == key)
+            ?? candidates.FirstOrDefault(c => DescriptionStem.For(c.Description) == stem))?.CategoryId;
         if (match is not { } id) return null;
         var category = await querySession.LoadAsync<ExpenseCategoryDocument>(id, ct);
         return category is { ArchivedAt: null } ? id : null;
-    }
-
-    public async Task<IReadOnlyList<UncategorizedRow>> ListUncategorizedAsync(
-        Guid householdId, Guid? groupId = null, CancellationToken ct = default)
-    {
-        var groups = (await querySession.QueryAsync(new ExpenseGroupsForHousehold { HouseholdId = householdId }, ct))
-            .Where(g => groupId is null || g.Id == groupId)
-            .ToDictionary(g => g.Id);
-        var groupIds = groups.Keys.ToList();
-        if (groupIds.Count == 0) return [];
-
-        var expenses = await querySession.Query<ExpenseReadModel>()
-            .Where(e => e.HouseholdId == householdId && !e.IsVoided && e.CategoryId == null
-                && e.ExpenseGroupId.IsOneOf(groupIds))
-            .OrderByDescending(e => e.Date).ThenByDescending(e => e.RecordedAt)
-            .ToListAsync(ct);
-
-        return expenses
-            .GroupBy(e => DescriptionKey.For(e.Description))
-            .Select(g => new UncategorizedRow(
-                g.Key, g.First().Description, g.Count(), g.Sum(e => e.TotalCents),
-                g.Min(e => e.Date), g.Max(e => e.Date),
-                g.Select(e => new UncategorizedExpense(
-                    e.Id, e.Description, e.Date, e.TotalCents, GroupIcons.Display(groups[e.ExpenseGroupId].Icon)))
-                    .ToList()))
-            .OrderByDescending(r => r.Count).ThenByDescending(r => r.LastDate)
-            .ToList();
     }
 
     public async Task<int> CountUncategorizedAsync(Guid householdId, CancellationToken ct = default)

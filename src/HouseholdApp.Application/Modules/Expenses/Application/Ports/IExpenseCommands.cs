@@ -33,6 +33,12 @@ public interface IExpenseCommands
         Guid householdId, IReadOnlyDictionary<Guid, Guid?> categoryByExpense, Guid? batchId = null,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Puts every expense whose latest categorization is still <paramref name="batchId"/>'s back in the category it
+    /// had before. Expenses changed since, voided or in a deleted group are left alone. Returns how many changed.
+    /// </summary>
+    Task<int> UndoCategorizeBatchAsync(Guid householdId, Guid batchId, CancellationToken ct = default);
+
     Task<Guid> RecordGroupSettlementAsync(
         Guid householdId, Guid groupId, Guid payerId, Guid recipientId, long cents, DateTimeOffset date,
         CancellationToken ct = default);

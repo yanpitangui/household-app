@@ -18,6 +18,9 @@ public interface IRecurringExpenseCommands
         IReadOnlyList<FundingSourceDto> fundingSources, IReadOnlyList<AllocationDto> allocations,
         Guid? categoryId, CancellationToken ct = default);
 
+    /// <summary>Sets only the category; occurrences already recorded keep theirs.</summary>
+    Task CategorizeAsync(Guid householdId, Guid recurringExpenseId, Guid? categoryId, CancellationToken ct = default);
+
     Task EndAsync(Guid householdId, Guid recurringExpenseId, CancellationToken ct = default);
 
     Task PauseAsync(Guid householdId, Guid recurringExpenseId, CancellationToken ct = default);

@@ -78,25 +78,28 @@ public class ExpenseCategoriesTests(PlaywrightFixture pw)
     }
 
     [Test]
-    public async Task Bulk_categorize_labels_every_expense_with_the_same_description()
+    public async Task Bulk_categorize_moves_similar_descriptions_together_and_undo_puts_them_back()
     {
         await using var ctx = await pw.NewAuthenticatedContextAsync();
         var householdId = await pw.CreateHouseholdAsync(ctx, $"Cat HH {Guid.NewGuid().ToString("N")[..8]}");
         var page = await ctx.NewTrackedPageAsync();
         var groupId = await page.CreateGroupAsync(pw.AppUrl, householdId, "Home");
-        // Same description once case and punctuation are ignored; spelled so each row has its own locator.
+        // Different spellings of one thing: a date and casing don't split the row.
         await page.RecordEqualSplitAsync(pw.AppUrl, householdId, groupId, "IFOOD", "35");
-        await page.RecordEqualSplitAsync(pw.AppUrl, householdId, groupId, "iFood!", "40");
+        await page.RecordEqualSplitAsync(pw.AppUrl, householdId, groupId, "iFood 12/10", "40");
 
         await page.GotoAsync($"{pw.AppUrl}/h/{householdId}/expenses");
         await page.RunAndWaitForNavigationAsync(() => page.ClickAsync(".uncategorized-hint:has-text('2 expenses without a category')"));
 
         var row = page.Locator(".uncategorized-row:has-text('×2')").First;
         await PickAsync(row, "Restaurants");
-        await row.WaitForAsync(new() { State = WaitForSelectorState.Detached });
+        var moved = page.Locator(".categorize-moved");
+        await moved.WaitForAsync();
+        await Assert.That(await moved.InnerTextAsync()).Contains("Moved 2 to");
         await Assert.That(await page.Locator("#uncategorized-count").InnerTextAsync()).Contains("0 without a category");
 
-        await page.GotoAsync($"{pw.AppUrl}/h/{householdId}/expenses/groups/{groupId}");
-        await Assert.That(await page.Locator(".expense-row-icon:has-text('🍽️')").CountAsync()).IsEqualTo(2);
+        await page.RunAndWaitForNavigationAsync(() => moved.Locator("button:has-text('Undo')").ClickAsync());
+        await Assert.That(await page.Locator("#uncategorized-count").InnerTextAsync()).Contains("2 without a category");
+        await Assert.That(await page.Locator(".uncategorized-row:has-text('×2')").CountAsync()).IsEqualTo(1);
     }
 }

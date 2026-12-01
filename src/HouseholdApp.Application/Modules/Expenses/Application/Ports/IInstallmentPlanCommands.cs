@@ -15,6 +15,9 @@ public interface IInstallmentPlanCommands
         Guid? categoryId, CancellationToken ct = default);
 
     /// <summary>Early Payoff; returns the payoff Expense id.</summary>
+    /// <summary>Sets only the category; installments already created keep theirs.</summary>
+    Task CategorizeAsync(Guid householdId, Guid planId, Guid? categoryId, CancellationToken ct = default);
+
     Task<Guid> PayRemainingEarlyAsync(
         Guid householdId, Guid planId, long payoffCents, string payoffDescription, CancellationToken ct = default);
 

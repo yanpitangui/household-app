@@ -31,11 +31,13 @@ public static class ExpenseDocumentStore
             opts.Events.AddEventType<ExpenseGroupUpdated>();
             opts.Events.AddEventType<InstallmentPlanCreated>();
             opts.Events.AddEventType<InstallmentPlanUpdated>();
+            opts.Events.AddEventType<InstallmentPlanCategorized>();
             opts.Events.AddEventType<InstallmentPlanPaidEarly>();
             opts.Events.AddEventType<InstallmentPlanCancelled>();
             opts.Events.AddEventType<InstallmentPlanCompleted>();
             opts.Events.AddEventType<RecurringExpenseCreated>();
             opts.Events.AddEventType<RecurringExpenseUpdated>();
+            opts.Events.AddEventType<RecurringExpenseCategorized>();
             opts.Events.AddEventType<RecurringExpenseOccurred>();
             opts.Events.AddEventType<RecurringExpenseEnded>();
             opts.Projections.Add<ExpenseReadModelProjection>(ProjectionLifecycle.Inline);

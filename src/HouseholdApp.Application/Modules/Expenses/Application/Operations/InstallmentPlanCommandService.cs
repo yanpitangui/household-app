@@ -63,6 +63,15 @@ public sealed class InstallmentPlanCommandService(
         await session.SaveChangesAsync(ct);
     }
 
+    public async Task CategorizeAsync(Guid householdId, Guid planId, Guid? categoryId, CancellationToken ct = default)
+    {
+        var (stream, plan) = await LoadPlanAsync(householdId, planId, ct);
+        await ExpenseCommandService.EnsureUsableCategoryAsync(session, householdId, categoryId, keep: plan.CategoryId, ct);
+        plan.Categorize(categoryId, time.GetUtcNow(), currentUser.Id);
+        stream.AppendMany(plan.DomainEvents.ToArray());
+        await session.SaveChangesAsync(ct);
+    }
+
     public async Task<Guid> PayRemainingEarlyAsync(
         Guid householdId, Guid planId, long payoffCents, string payoffDescription, CancellationToken ct = default)
     {

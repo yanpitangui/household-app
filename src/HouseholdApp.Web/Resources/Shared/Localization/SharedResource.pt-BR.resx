@@ -823,6 +823,45 @@
   <data name="Expenses.Categorize" xml:space="preserve">
     <value>Categorizar despesas</value>
   </data>
+  <data name="Expenses.Categorize.AllCategories" xml:space="preserve">
+    <value>Todas as categorias</value>
+  </data>
+  <data name="Expenses.Categorize.FilterCategory" xml:space="preserve">
+    <value>Filtrar por categoria</value>
+  </data>
+  <data name="Expenses.Categorize.Hint" xml:space="preserve">
+    <value>Descrições parecidas ficam na mesma linha. Escolha uma categoria para mover a linha inteira, despesas recorrentes incluídas.</value>
+  </data>
+  <data name="Expenses.Categorize.Moved" xml:space="preserve">
+    <value>{0} movida(s) para {1}.</value>
+  </data>
+  <data name="Expenses.Categorize.MovedTemplates" xml:space="preserve">
+    <value>Também {0} recorrência(s) ou parcelamento(s).</value>
+  </data>
+  <data name="Expenses.Categorize.NoMatch" xml:space="preserve">
+    <value>Nenhuma despesa com esses filtros.</value>
+  </data>
+  <data name="Expenses.Categorize.Organize" xml:space="preserve">
+    <value>🏷️ Organizar categorias por descrição</value>
+  </data>
+  <data name="Expenses.Categorize.Pick" xml:space="preserve">
+    <value>Escolher quais das {0} despesas</value>
+  </data>
+  <data name="Expenses.Categorize.Plan" xml:space="preserve">
+    <value>Parcelamento: {0}</value>
+  </data>
+  <data name="Expenses.Categorize.Recurring" xml:space="preserve">
+    <value>Recorrente: {0}</value>
+  </data>
+  <data name="Expenses.Categorize.Search" xml:space="preserve">
+    <value>Buscar descrições</value>
+  </data>
+  <data name="Expenses.Categorize.Uncategorized" xml:space="preserve">
+    <value>Linhas com despesas sem categoria</value>
+  </data>
+  <data name="Expenses.Categorize.Undo" xml:space="preserve">
+    <value>Desfazer</value>
+  </data>
   <data name="Expenses.Categorize.AllGroups" xml:space="preserve">
     <value>Todos os grupos</value>
   </data>
@@ -832,14 +871,8 @@
   <data name="Expenses.Categorize.FilterGroup" xml:space="preserve">
     <value>Filtrar por grupo</value>
   </data>
-  <data name="Expenses.Categorize.Hint" xml:space="preserve">
-    <value>Escolha uma categoria para aplicá-la a todas as despesas da linha.</value>
-  </data>
   <data name="Expenses.Categorize.Hint.Count" xml:space="preserve">
     <value>🏷️ {0} despesas sem categoria — categorizar</value>
-  </data>
-  <data name="Expenses.Categorize.OneByOne" xml:space="preserve">
-    <value>Escolher uma a uma</value>
   </data>
   <data name="Expenses.Categorize.Remaining" xml:space="preserve">
     <value>{0} sem categoria</value>

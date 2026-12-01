@@ -36,7 +36,9 @@ public sealed record ExpenseCategorized(
     Guid HouseholdId,
     Guid? CategoryId,
     Guid PerformedByUserId,
-    Guid? BatchId = null) : IDomainEvent;
+    Guid? BatchId = null,
+    // The category before this change, so a batch can be undone to where each expense was.
+    Guid? PreviousCategoryId = null) : IDomainEvent;
 
 public sealed record ExpenseVoided(
     Guid EventId,

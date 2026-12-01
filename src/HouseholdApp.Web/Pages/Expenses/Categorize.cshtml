@@ -1,11 +1,17 @@
 @page "/h/{householdId:guid}/Expenses/Categorize"
 @model HouseholdApp.Web.Pages.Expenses.CategorizeExpensesModel
 @using System.Globalization
+@using HouseholdApp.Application.Modules.Expenses.Application.Ports
+@using HouseholdApp.Web.Shared.Localization
 @{
     ViewData["Title"] = L["Expenses.Categorize"];
     var currencySymbol = CultureInfo.CurrentCulture.NumberFormat.CurrencySymbol;
     string Money(long cents) => $"{currencySymbol} {(cents / 100m).ToString("N2", CultureInfo.CurrentCulture)}";
     var applyUrl = Url.Page("Categorize", "Apply", new { householdId = Model.HouseholdId });
+    string CategoryLabel(Guid? id) => id is { } c && Model.AllCategories.TryGetValue(c, out var dto)
+        ? $"{dto.Icon} {L.CategoryName(dto)}"
+        : L["Expenses.Category.None"].Value;
+    var scope = Model.Category ?? CategorizeExpensesModel.ScopeNone;
 }
 
 <div class="page-heading">
@@ -14,11 +20,19 @@
 </div>
 
 <div class="categorize-intro">
-    <strong id="uncategorized-count">@L["Expenses.Categorize.Remaining", Model.Rows.Sum(r => r.Count)]</strong>
+    <strong id="uncategorized-count">@L["Expenses.Categorize.Remaining", Model.UncategorizedCount]</strong>
     <div>@L["Expenses.Categorize.Hint"]</div>
 </div>
 
-<form method="get" class="mb-3">
+<form method="get" class="categorize-filters mb-3">
+    <select name="category" class="form-select form-select-sm" onchange="this.form.requestSubmit()" aria-label="@L["Expenses.Categorize.FilterCategory"]">
+        <option value="@CategorizeExpensesModel.ScopeNone" selected="@(scope == CategorizeExpensesModel.ScopeNone)">@L["Expenses.Categorize.Uncategorized"]</option>
+        <option value="@CategorizeExpensesModel.ScopeAll" selected="@(scope == CategorizeExpensesModel.ScopeAll)">@L["Expenses.Categorize.AllCategories"]</option>
+        @foreach (var c in Model.AllCategories.Values.OrderBy(c => L.CategoryName(c), StringComparer.CurrentCultureIgnoreCase))
+        {
+            <option value="@c.Id" selected="@(scope == c.Id.ToString())">@c.Icon @L.CategoryName(c)</option>
+        }
+    </select>
     <select name="groupId" class="form-select form-select-sm" onchange="this.form.requestSubmit()" aria-label="@L["Expenses.Categorize.FilterGroup"]">
         <option value="">@L["Expenses.Categorize.AllGroups"]</option>
         @foreach (var g in Model.Groups)
@@ -26,47 +40,57 @@
             <option value="@g.Id" selected="@(g.Id == Model.GroupId)">@g.Icon @g.Name</option>
         }
     </select>
+    <input type="search" name="q" value="@Model.Q" class="form-control form-control-sm" placeholder="@L["Expenses.Categorize.Search"]" aria-label="@L["Expenses.Categorize.Search"]" />
 </form>
 
-@if (Model.Rows.Count == 0)
+@if (Model.Clusters.Count == 0)
 {
-    <div class="app-card"><p class="mb-0">@L["Expenses.Categorize.Done"]</p></div>
+    <div class="app-card">
+        <p class="mb-0">@(scope == CategorizeExpensesModel.ScopeNone && string.IsNullOrWhiteSpace(Model.Q) ? L["Expenses.Categorize.Done"] : L["Expenses.Categorize.NoMatch"])</p>
+    </div>
 }
 else
 {
     <div class="app-card">
-        @foreach (var (row, i) in Model.Rows.Select((r, i) => (r, i)))
+        @foreach (var (row, i) in Model.Clusters.Select((r, i) => (r, i)))
         {
-            <div class="uncategorized-row" id="uncat-@i">
-                <div><strong>@row.Description</strong> <span class="uncategorized-meta">×@row.Count · @Money(row.TotalCents)</span></div>
+            var rowId = $"cluster-{i}";
+            <div class="uncategorized-row" id="@rowId">
+                <div><strong>@row.Label</strong> <span class="uncategorized-meta">×@row.Count · @Money(row.TotalCents)</span></div>
                 <div class="uncategorized-meta">
                     @(row.FirstDate.Date == row.LastDate.Date
                         ? row.LastDate.ToString("d MMM yyyy", CultureInfo.CurrentCulture)
                         : $"{row.FirstDate.ToString("MMM yyyy", CultureInfo.CurrentCulture)} – {row.LastDate.ToString("MMM yyyy", CultureInfo.CurrentCulture)}")
                 </div>
-                <form hx-post="@applyUrl" hx-trigger="change" hx-target="#uncat-@i" hx-swap="delete">
-                    @foreach (var e in row.Expenses)
+                <div class="cluster-mix">
+                    @foreach (var share in row.Categories)
                     {
-                        <input type="hidden" name="expenseIds" value="@e.Id" />
+                        <span class="cluster-mix-chip">@CategoryLabel(share.CategoryId) · @share.Count</span>
                     }
-                    @await Html.PartialAsync("~/Pages/Expenses/_CategoryPicker.cshtml", new CategoryPickerViewModel(Model.Categories, null, "categoryId", $"uncat-{i}", ShowNone: false))
-                </form>
-                @if (row.Count > 1)
-                {
+                </div>
+                @* Only a category pick submits; ticking expenses on and off just shapes what it applies to. *@
+                <form hx-post="@applyUrl" hx-trigger="change[target.tagName=='SELECT']" hx-target="#@rowId" hx-swap="outerHTML">
+                    <input type="hidden" name="rowId" value="@rowId" />
+                    @await Html.PartialAsync("~/Pages/Expenses/_CategoryPicker.cshtml", new CategoryPickerViewModel(Model.Categories, null, "categoryId", rowId, ShowNone: false))
+                    @foreach (var t in row.Templates)
+                    {
+                        <label class="cluster-template">
+                            <input type="checkbox" name="templates" value="@CategorizeExpensesModel.Encode(new TemplateRef(t.Kind, t.Id))" checked />
+                            @(t.Kind == TemplateKind.Recurring ? "🔁" : "🧾") @L[t.Kind == TemplateKind.Recurring ? "Expenses.Categorize.Recurring" : "Expenses.Categorize.Plan", t.Description]
+                            <span class="uncategorized-meta">· @CategoryLabel(t.CategoryId)</span>
+                        </label>
+                    }
                     <details>
-                        <summary class="uncategorized-meta">@L["Expenses.Categorize.OneByOne"]</summary>
+                        <summary class="uncategorized-meta">@L["Expenses.Categorize.Pick", row.Count]</summary>
                         @foreach (var e in row.Expenses)
                         {
-                            <div class="uncategorized-row" id="uncat-@i-@e.Id.ToString("N")">
-                                <div class="uncategorized-meta">@e.GroupIcon @e.Date.ToString("d MMM yyyy", CultureInfo.CurrentCulture) · @Money(e.TotalCents) · @e.Description</div>
-                                <form hx-post="@applyUrl" hx-trigger="change" hx-target="#uncat-@i-@e.Id.ToString("N")" hx-swap="delete">
-                                    <input type="hidden" name="expenseIds" value="@e.Id" />
-                                    @await Html.PartialAsync("~/Pages/Expenses/_CategoryPicker.cshtml", new CategoryPickerViewModel(Model.Categories, null, "categoryId", $"uncat-{i}-{e.Id:N}", ShowNone: false))
-                                </form>
-                            </div>
+                            <label class="cluster-expense">
+                                <input type="checkbox" name="expenseIds" value="@e.Id" checked />
+                                <span class="uncategorized-meta">@e.GroupIcon @e.Date.ToString("d MMM yyyy", CultureInfo.CurrentCulture) · @Money(e.TotalCents) · @e.Description · @CategoryLabel(e.CategoryId)</span>
+                            </label>
                         }
                     </details>
-                }
+                </form>
             </div>
         }
     </div>

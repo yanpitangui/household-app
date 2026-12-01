@@ -823,6 +823,45 @@
   <data name="Expenses.Categorize" xml:space="preserve">
     <value>Categorize expenses</value>
   </data>
+  <data name="Expenses.Categorize.AllCategories" xml:space="preserve">
+    <value>All categories</value>
+  </data>
+  <data name="Expenses.Categorize.FilterCategory" xml:space="preserve">
+    <value>Filter by category</value>
+  </data>
+  <data name="Expenses.Categorize.Hint" xml:space="preserve">
+    <value>Similar descriptions share a row. Pick a category to move the whole row, recurring expenses included.</value>
+  </data>
+  <data name="Expenses.Categorize.Moved" xml:space="preserve">
+    <value>Moved {0} to {1}.</value>
+  </data>
+  <data name="Expenses.Categorize.MovedTemplates" xml:space="preserve">
+    <value>Also {0} recurring or installment template(s).</value>
+  </data>
+  <data name="Expenses.Categorize.NoMatch" xml:space="preserve">
+    <value>No expenses match these filters.</value>
+  </data>
+  <data name="Expenses.Categorize.Organize" xml:space="preserve">
+    <value>🏷️ Organize categories by description</value>
+  </data>
+  <data name="Expenses.Categorize.Pick" xml:space="preserve">
+    <value>Choose which of the {0} expenses</value>
+  </data>
+  <data name="Expenses.Categorize.Plan" xml:space="preserve">
+    <value>Installment plan: {0}</value>
+  </data>
+  <data name="Expenses.Categorize.Recurring" xml:space="preserve">
+    <value>Recurring: {0}</value>
+  </data>
+  <data name="Expenses.Categorize.Search" xml:space="preserve">
+    <value>Search descriptions</value>
+  </data>
+  <data name="Expenses.Categorize.Uncategorized" xml:space="preserve">
+    <value>Rows with uncategorized expenses</value>
+  </data>
+  <data name="Expenses.Categorize.Undo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
   <data name="Expenses.Categorize.AllGroups" xml:space="preserve">
     <value>All groups</value>
   </data>
@@ -832,14 +871,8 @@
   <data name="Expenses.Categorize.FilterGroup" xml:space="preserve">
     <value>Filter by group</value>
   </data>
-  <data name="Expenses.Categorize.Hint" xml:space="preserve">
-    <value>Pick a category to apply it to every expense in the row.</value>
-  </data>
   <data name="Expenses.Categorize.Hint.Count" xml:space="preserve">
     <value>🏷️ {0} expenses without a category — categorize</value>
-  </data>
-  <data name="Expenses.Categorize.OneByOne" xml:space="preserve">
-    <value>Pick one by one</value>
   </data>
   <data name="Expenses.Categorize.Remaining" xml:space="preserve">
     <value>{0} without a category</value>

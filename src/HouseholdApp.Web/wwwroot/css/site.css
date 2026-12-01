@@ -2416,6 +2416,12 @@ a.activity-chip:hover { color: var(--text-primary); border-color: rgba(184,168,1
 .uncategorized-hint { display: inline-block; font-size: 13px; margin: 4px 0 10px; }
 .categorize-intro { font-size: 14px; color: var(--text-primary); margin-bottom: 12px; }
 .categorize-intro strong { font-size: 16px; }
+.categorize-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.categorize-filters > * { flex: 1 1 160px; width: auto; }
+.cluster-mix { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.cluster-mix-chip { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: rgba(127,127,127,.14); color: var(--text-secondary); }
+.cluster-template, .cluster-expense { display: flex; align-items: baseline; gap: 6px; font-size: 13px; margin-top: 4px; }
+.categorize-moved { font-size: 14px; }
 .expense-row-icon { background: rgba(59,130,246,0.12); width: 30px; height: 30px; border-radius: 8px; font-size: 14px; flex-shrink: 0; }
 .expense-category-field { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
 .category-select { margin-bottom: 10px; }

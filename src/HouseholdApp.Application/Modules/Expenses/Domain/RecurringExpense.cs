@@ -97,6 +97,17 @@ public sealed class RecurringExpense : AggregateRoot
         Raise(updated);
     }
 
+    /// <summary>Moves the template (and the occurrences it records from now on) to <paramref name="categoryId"/>.</summary>
+    public void Categorize(Guid? categoryId, DateTimeOffset now, Guid performedByUserId)
+    {
+        EnsureNotEnded();
+        if (CategoryId == categoryId) return;
+        var categorized = new RecurringExpenseCategorized(
+            Guid.CreateVersion7(), now, Id, HouseholdId, categoryId, performedByUserId);
+        Apply(categorized);
+        Raise(categorized);
+    }
+
     public void End(DateTimeOffset now, Guid performedByUserId)
     {
         EnsureNotEnded();
@@ -171,6 +182,8 @@ public sealed class RecurringExpense : AggregateRoot
         NextOccurrenceAt = e.NextOccurrenceAt;
         CategoryId = e.CategoryId;
     }
+
+    public void Apply(RecurringExpenseCategorized e) => CategoryId = e.CategoryId;
 
     public void Apply(RecurringExpenseScheduleLocalized e) => Schedule = e.Schedule;
 

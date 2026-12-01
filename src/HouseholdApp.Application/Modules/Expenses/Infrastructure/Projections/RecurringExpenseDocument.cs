@@ -47,6 +47,8 @@ public partial class RecurringExpenseProjection : SingleStreamProjection<Recurri
         doc.CategoryId = e.CategoryId;
     }
 
+    public void Apply(RecurringExpenseCategorized e, RecurringExpenseDocument doc) => doc.CategoryId = e.CategoryId;
+
     public void Apply(RecurringExpenseScheduleLocalized e, RecurringExpenseDocument doc) => doc.Schedule = e.Schedule;
 
     public void Apply(RecurringExpenseOccurred e, RecurringExpenseDocument doc) =>

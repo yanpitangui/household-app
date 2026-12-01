@@ -74,6 +74,16 @@ public sealed class RecurringExpenseCommandService(
         await session.SaveChangesAsync(ct);
     }
 
+    public async Task CategorizeAsync(
+        Guid householdId, Guid recurringExpenseId, Guid? categoryId, CancellationToken ct = default)
+    {
+        var (stream, template) = await LoadAsync(householdId, recurringExpenseId, ct);
+        await ExpenseCommandService.EnsureUsableCategoryAsync(session, householdId, categoryId, keep: template.CategoryId, ct);
+        template.Categorize(categoryId, time.GetUtcNow(), currentUser.Id);
+        stream.AppendMany(template.DomainEvents.ToArray());
+        await session.SaveChangesAsync(ct);
+    }
+
     public async Task EndAsync(Guid householdId, Guid recurringExpenseId, CancellationToken ct = default)
     {
         var (stream, template) = await LoadAsync(householdId, recurringExpenseId, ct);
