@@ -210,7 +210,10 @@ public sealed class ListCommandService(
     public async Task DeleteListAsync(Guid listId, CancellationToken ct = default)
     {
         await uow.BeginTransactionAsync(ct);
+        var list = await repo.GetAsync(listId, ct);
         await repo.DeleteListAsync(listId, ct);
+        if (list is not null)
+            eventBus.Enqueue(new ListDeleted(Guid.CreateVersion7(), time.GetUtcNow(), listId, list.HouseholdId));
         await uow.CommitAsync(ct);
     }
 }

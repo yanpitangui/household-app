@@ -27,6 +27,7 @@
     <button id="push-dismiss-btn" type="button" class="btn btn-sm btn-outline-secondary">@L["Action.Dismiss"]</button>
 </div>
 
+<div id="home-dashboard" hx-get="/h/@Model.Household.Id?handler=Dashboard" hx-trigger="load" hx-swap="outerHTML">
 <div class="feature-grid">
     <a href="/h/@Model.Household.Id/lists" class="feature-card">
         <div class="feature-card-pip" style="background:var(--accent-lists)"></div>
@@ -52,6 +53,7 @@
         <div class="feature-card-subtitle">@L["Feature.Expenses.Subtitle"]</div>
         <div class="feature-card-icon">💳</div>
     </a>
+</div>
 </div>
 
 @section Scripts {

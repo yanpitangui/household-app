@@ -2481,3 +2481,26 @@ a.activity-chip:hover { color: var(--text-primary); border-color: rgba(184,168,1
 .insight-table .num { text-align: right; padding-left: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .insight-table td:first-child { overflow-wrap: anywhere; }
 .insight-section-title { font-family: var(--font-display); font-size: 18px; color: var(--text-primary); margin: 22px 0 10px; }
+
+/* ── Household home: live lines, month pace, week ahead ─────── */
+.home-live { color: var(--text-secondary); }
+.home-live-alert { color: #f87171; }
+.home-live-good { color: var(--accent-tasks); }
+.home-card { display: block; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: var(--radius-card); padding: 14px 16px; margin-bottom: 10px; color: var(--text-primary); text-decoration: none; }
+a.home-card:hover { background: var(--card-bg-hover); border-color: var(--border-hover); color: var(--text-primary); }
+.home-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.home-card-title { font-size: 13px; font-weight: 600; }
+.home-card-value { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.home-card-sub { font-size: 12px; color: var(--text-secondary); display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.home-month-bar { position: relative; height: 8px; border-radius: 4px; background: var(--input-border); }
+.home-month-fill { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: #3987e5; }
+.home-month-fill.over { background: #d95926; }
+.home-month-mark { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text-primary); border-radius: 1px; }
+.home-month-change { color: var(--text-primary); font-weight: 600; }
+.home-agenda { list-style: none; margin: 0; padding: 0; }
+.home-agenda li + li { border-top: 1px solid var(--border-color); }
+.home-agenda a { display: flex; align-items: baseline; gap: 10px; padding: 8px 0; color: var(--text-primary); text-decoration: none; font-size: 13px; }
+.home-agenda-when { flex: 0 0 64px; color: var(--text-secondary); font-size: 12px; text-transform: capitalize; }
+.home-agenda-what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-agenda-meta { margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: var(--input-border); color: var(--text-secondary); font-size: 11px; }
+.home-agenda-amount { font-variant-numeric: tabular-nums; color: var(--text-secondary); }

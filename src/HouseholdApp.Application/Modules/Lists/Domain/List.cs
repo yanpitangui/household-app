@@ -85,7 +85,7 @@ public sealed class HouseholdList : AggregateRoot
         var sortOrder = _items.Count == 0 ? 1000 : _items.Max(i => i.SortOrder) + 1000;
         var item = new ListItem(Id, name, quantity, unit, catalogItemId, categoryId, addedBy, sortOrder);
         _items.Add(item);
-        Raise(new ListItemAdded(Guid.CreateVersion7(), now, Id, item.Id, name, catalogItemId, categoryId, addedBy, sortOrder));
+        Raise(new ListItemAdded(Guid.CreateVersion7(), now, Id, HouseholdId, item.Id, name, catalogItemId, categoryId, addedBy, sortOrder));
         return item;
     }
 
@@ -94,7 +94,7 @@ public sealed class HouseholdList : AggregateRoot
         var item = _items.FirstOrDefault(i => i.Id == itemId)
             ?? throw new InvalidOperationException("Item not found.");
         item.Complete();
-        Raise(new ListItemCompleted(Guid.CreateVersion7(), now, Id, itemId, completedBy));
+        Raise(new ListItemCompleted(Guid.CreateVersion7(), now, Id, HouseholdId, itemId, completedBy));
     }
 
     public void UncompleteItem(Guid itemId, DateTimeOffset now)
@@ -102,7 +102,7 @@ public sealed class HouseholdList : AggregateRoot
         var item = _items.FirstOrDefault(i => i.Id == itemId)
             ?? throw new InvalidOperationException("Item not found.");
         item.Uncomplete();
-        Raise(new ListItemUncompleted(Guid.CreateVersion7(), now, Id, itemId));
+        Raise(new ListItemUncompleted(Guid.CreateVersion7(), now, Id, HouseholdId, itemId));
     }
 
     public void RemoveItem(Guid itemId, DateTimeOffset now)
@@ -110,7 +110,7 @@ public sealed class HouseholdList : AggregateRoot
         var item = _items.FirstOrDefault(i => i.Id == itemId)
             ?? throw new InvalidOperationException("Item not found.");
         _items.Remove(item);
-        Raise(new ListItemRemoved(Guid.CreateVersion7(), now, Id, itemId));
+        Raise(new ListItemRemoved(Guid.CreateVersion7(), now, Id, HouseholdId, itemId));
     }
 
     public void ChangeItemCategory(Guid itemId, Guid? categoryId, DateTimeOffset now)
@@ -118,7 +118,7 @@ public sealed class HouseholdList : AggregateRoot
         var item = _items.FirstOrDefault(i => i.Id == itemId)
             ?? throw new InvalidOperationException("Item not found.");
         item.SetCategory(categoryId);
-        Raise(new ListItemCategoryChanged(Guid.CreateVersion7(), now, Id, itemId, categoryId));
+        Raise(new ListItemCategoryChanged(Guid.CreateVersion7(), now, Id, HouseholdId, itemId, categoryId));
     }
 
     public void ChangeItemQuantity(Guid itemId, string? quantity, string? unit, DateTimeOffset now)
@@ -126,6 +126,6 @@ public sealed class HouseholdList : AggregateRoot
         var item = _items.FirstOrDefault(i => i.Id == itemId)
             ?? throw new InvalidOperationException("Item not found.");
         item.SetQuantity(quantity, unit);
-        Raise(new ListItemQuantityChanged(Guid.CreateVersion7(), now, Id, itemId, quantity, unit));
+        Raise(new ListItemQuantityChanged(Guid.CreateVersion7(), now, Id, HouseholdId, itemId, quantity, unit));
     }
 }

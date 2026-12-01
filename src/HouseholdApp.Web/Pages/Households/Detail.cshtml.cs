@@ -1,3 +1,4 @@
+using HouseholdApp.Application.Modules.Home.Application.Ports;
 using HouseholdApp.Application.Modules.Households.Application.Ports;
 using HouseholdApp.Application.Modules.Notifications.Application;
 using HouseholdApp.Application.Shared.Authorization;
@@ -12,7 +13,8 @@ public class HouseholdDetailModel(
     ICurrentUser currentUser,
     IHouseholdGuard guard,
     IHouseholdQueriesWithLastModified householdQueriesWithLastModified,
-    IOptions<PushOptions> pushOptions) : HouseholdPageModel(currentUser, guard)
+    IOptions<PushOptions> pushOptions,
+    IHomeDashboard homeDashboard) : HouseholdPageModel(currentUser, guard)
 {
     [BindProperty(SupportsGet = true)]
     public Guid Id { get; set; }
@@ -39,4 +41,10 @@ public class HouseholdDetailModel(
 
         return Household is null ? Page() : this.NotModifiedOr304(result.LastModified) ?? Page();
     }
+
+    // Loaded after the page so the page itself keeps answering 304 while the household is unchanged.
+    public async Task<IActionResult> OnGetDashboardAsync() =>
+        Partial("_HomeDashboard", new HomeDashboardViewModel(Id, await homeDashboard.GetAsync(Id, CurrentUserId)));
 }
+
+public sealed record HomeDashboardViewModel(Guid HouseholdId, HomeDashboard Dashboard);

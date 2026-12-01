@@ -1283,4 +1283,61 @@
   <data name="Insights.Settlements.Received" xml:space="preserve">
     <value>Você recebeu</value>
   </data>
+  <data name="Home.Lists.Pending" xml:space="preserve">
+    <value>{0} para comprar</value>
+  </data>
+  <data name="Home.Lists.Done" xml:space="preserve">
+    <value>Tudo comprado ✓</value>
+  </data>
+  <data name="Home.Tasks.Mine" xml:space="preserve">
+    <value>{0} para você</value>
+  </data>
+  <data name="Home.Tasks.MineOverdue" xml:space="preserve">
+    <value>{0} para você · {1} atrasadas</value>
+  </data>
+  <data name="Home.Tasks.Overdue" xml:space="preserve">
+    <value>{0} atrasadas</value>
+  </data>
+  <data name="Home.Tasks.None" xml:space="preserve">
+    <value>Nada para você</value>
+  </data>
+  <data name="Home.Expenses.Settled" xml:space="preserve">
+    <value>Tudo acertado ✓</value>
+  </data>
+  <data name="Home.Expenses.OwesYou" xml:space="preserve">
+    <value>{0} te deve {1}</value>
+  </data>
+  <data name="Home.Expenses.YouOwe" xml:space="preserve">
+    <value>Você deve {1} a {0}</value>
+  </data>
+  <data name="Home.Expenses.Owed" xml:space="preserve">
+    <value>Te devem {0}</value>
+  </data>
+  <data name="Home.Expenses.Owe" xml:space="preserve">
+    <value>Você deve {0}</value>
+  </data>
+  <data name="Home.Month.SoFar" xml:space="preserve">
+    <value>{0} até agora</value>
+  </data>
+  <data name="Home.Month.Usual" xml:space="preserve">
+    <value>normal até o dia {0}: {1}</value>
+  </data>
+  <data name="Home.Month.NoHistory" xml:space="preserve">
+    <value>primeiro mês registrado</value>
+  </data>
+  <data name="Home.Month.Top" xml:space="preserve">
+    <value>Maior:</value>
+  </data>
+  <data name="Home.Agenda.Title" xml:space="preserve">
+    <value>Próximos 7 dias</value>
+  </data>
+  <data name="Home.Agenda.Today" xml:space="preserve">
+    <value>Hoje</value>
+  </data>
+  <data name="Home.Agenda.Tomorrow" xml:space="preserve">
+    <value>Amanhã</value>
+  </data>
+  <data name="Home.Agenda.You" xml:space="preserve">
+    <value>você</value>
+  </data>
 </root>

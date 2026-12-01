@@ -40,6 +40,9 @@ public interface IExpenseReports
     /// <summary>Every expense of the period, oldest first, for a CSV download.</summary>
     Task<IReadOnlyList<ExportRow>> ExportAsync(Guid householdId, Guid viewerId, ReportPeriod period, CancellationToken ct = default);
 
+    /// <summary>The household's current month so far against the usual month on the same day, and its top category.</summary>
+    Task<MonthGlance> GetMonthGlanceAsync(Guid householdId, CancellationToken ct = default);
+
     /// <summary>What active plans and recurring templates of live groups will create over the next 12 months.</summary>
     Task<CommitmentsReport> GetCommitmentsAsync(
         Guid householdId, Guid viewerId, ReportPerspective perspective, CancellationToken ct = default);
@@ -90,3 +93,15 @@ public sealed record RecurringPriceChange(Guid TemplateId, string Description, D
 public sealed record ExportRow(
     DateOnly Date, string Description, ExpenseCategoryDto? Category, string GroupName, ExpenseKind Kind,
     long TotalCents, long ViewerShareCents, string PaidBy);
+
+/// <summary>
+/// The month in progress for the whole household: spent through today against the average of earlier months on the
+/// same day (ComparisonMonths is 0 before there is any history), and the category it spent most on.
+/// </summary>
+public sealed record MonthGlance(
+    DateOnly Month, DateOnly Today, long SoFarCents, long UsualCents, int ComparisonMonths,
+    ExpenseCategoryDto? TopCategory, long TopCategoryCents, bool TopIsUncategorized)
+{
+    public bool HasSpending => SoFarCents > 0;
+    public decimal? Change => ComparisonMonths == 0 || UsualCents == 0 ? null : (SoFarCents - UsualCents) / (decimal)UsualCents;
+}

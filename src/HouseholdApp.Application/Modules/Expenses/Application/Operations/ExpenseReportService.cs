@@ -147,6 +147,27 @@ public sealed class ExpenseReportService(
             .ToList();
     }
 
+    public async Task<MonthGlance> GetMonthGlanceAsync(Guid householdId, CancellationToken ct = default)
+    {
+        var today = await householdClock.TodayAsync(householdId, ct);
+        var month = ReportPeriod.Containing(ReportGranularity.Month, today);
+        var groups = await ActiveGroupsAsync(householdId, ct);
+        var rows = await LoadRowsAsync(householdId, groups, month.Shift(-InsightsBuilder.ComparisonPeriods).Start, month.End, ct);
+        var pace = InsightsBuilder.Build(rows, month, ReportPerspective.Household, Guid.Empty, today).Pace!;
+        var day = today.DayNumber - month.Start.DayNumber;
+
+        var top = rows.Where(r => month.Contains(r.Date) && r.Date <= today)
+            .GroupBy(r => r.CategoryId)
+            .Select(g => (Id: g.Key, Cents: g.Sum(r => r.TotalCents)))
+            .OrderByDescending(c => c.Cents).ThenBy(c => c.Id)
+            .FirstOrDefault();
+        var categories = top.Id is null ? [] : await LoadCategoriesAsync(householdId, ct);
+
+        return new MonthGlance(
+            month.Start, today, pace.Actual[day] ?? 0, pace.Average[day], pace.ComparisonMonths,
+            top.Id is { } id ? categories.GetValueOrDefault(id) : null, top.Cents, top.Cents > 0 && top.Id is null);
+    }
+
     public async Task<CommitmentsReport> GetCommitmentsAsync(
         Guid householdId, Guid viewerId, ReportPerspective perspective, CancellationToken ct = default)
     {

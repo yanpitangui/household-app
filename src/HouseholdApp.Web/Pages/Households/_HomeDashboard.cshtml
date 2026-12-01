@@ -1,0 +1,151 @@
+@model HouseholdApp.Web.Pages.Households.HomeDashboardViewModel
+@using System.Globalization
+@using HouseholdApp.Application.Modules.Home.Application.Ports
+@using HouseholdApp.Web.Pages.Expenses
+@using HouseholdApp.Web.Shared.Localization
+@{
+    var d = Model.Dashboard;
+    var h = Model.HouseholdId;
+    var culture = CultureInfo.CurrentCulture;
+
+    var listsLine = d.PendingItems > 0 ? L["Home.Lists.Pending", d.PendingItems].Value : L["Home.Lists.Done"].Value;
+
+    string tasksLine;
+    if (d.Tasks.Mine > 0 && d.Tasks.Overdue > 0) tasksLine = L["Home.Tasks.MineOverdue", d.Tasks.Mine, d.Tasks.Overdue].Value;
+    else if (d.Tasks.Mine > 0) tasksLine = L["Home.Tasks.Mine", d.Tasks.Mine].Value;
+    else if (d.Tasks.Overdue > 0) tasksLine = L["Home.Tasks.Overdue", d.Tasks.Overdue].Value;
+    else tasksLine = L["Home.Tasks.None"].Value;
+
+    // One person on the other side reads as a sentence with their name; more reads as the net total.
+    var owing = d.Balances.Where(b => b.Cents != 0).ToList();
+    var net = d.Balances.Sum(b => b.Cents);
+    string expensesLine;
+    bool? owed = null;
+    if (owing.Count == 0) expensesLine = L["Home.Expenses.Settled"].Value;
+    else if (owing.Count == 1)
+    {
+        var b = owing[0];
+        owed = b.Cents > 0;
+        expensesLine = b.Cents > 0
+            ? L["Home.Expenses.OwesYou", NameFormat.First(b.DisplayName), ReportCharts.Money(b.Cents)].Value
+            : L["Home.Expenses.YouOwe", NameFormat.First(b.DisplayName), ReportCharts.Money(-b.Cents)].Value;
+    }
+    else
+    {
+        owed = net >= 0;
+        expensesLine = net >= 0
+            ? L["Home.Expenses.Owed", ReportCharts.Money(net)].Value
+            : L["Home.Expenses.Owe", ReportCharts.Money(-net)].Value;
+    }
+
+    var m = d.Month;
+    var monthName = culture.TextInfo.ToTitleCase(m.Month.ToString("MMMM", culture));
+    var scale = Math.Max(Math.Max(m.SoFarCents, m.UsualCents), 1);
+    var showMonth = m.HasSpending || m.ComparisonMonths > 0;
+}
+<div id="home-dashboard">
+<div class="feature-grid">
+    <a href="/h/@h/lists" class="feature-card">
+        <div class="feature-card-pip" style="background:var(--accent-lists)"></div>
+        <div class="feature-card-title">@L["Feature.Lists.Title"]</div>
+        <div class="feature-card-subtitle home-live" data-home="lists">@listsLine</div>
+        <div class="feature-card-icon">🛒</div>
+    </a>
+    <a href="/h/@h/tasks" class="feature-card">
+        <div class="feature-card-pip" style="background:var(--accent-tasks)"></div>
+        <div class="feature-card-title">@L["Feature.Tasks.Title"]</div>
+        <div class="feature-card-subtitle home-live @(d.Tasks.Overdue > 0 ? "home-live-alert" : null)" data-home="tasks">@tasksLine</div>
+        <div class="feature-card-icon">✅</div>
+    </a>
+    <a href="/h/@h/recipes" class="feature-card">
+        <div class="feature-card-pip" style="background:var(--accent-recipes)"></div>
+        <div class="feature-card-title">@L["Feature.Recipes.Title"]</div>
+        <div class="feature-card-subtitle">@L["Feature.Recipes.Subtitle"]</div>
+        <div class="feature-card-icon">🍳</div>
+    </a>
+    <a href="/h/@h/expenses" class="feature-card">
+        <div class="feature-card-pip" style="background:var(--accent-expenses)"></div>
+        <div class="feature-card-title">@L["Feature.Expenses.Title"]</div>
+        <div class="feature-card-subtitle home-live @(owed == true ? "home-live-good" : owed == false ? "home-live-alert" : null)" data-home="expenses">@expensesLine</div>
+        <div class="feature-card-icon">💳</div>
+    </a>
+</div>
+
+@if (showMonth)
+{
+    <a href="/h/@h/Expenses/Insights" class="home-card home-month" data-home="month">
+        <div class="home-card-head">
+            <span class="home-card-title">💳 @L["Home.Month.SoFar", monthName]</span>
+            <span class="home-card-value">@ReportCharts.Money(m.SoFarCents)</span>
+        </div>
+        @if (m.ComparisonMonths > 0)
+        {
+            <div class="home-month-bar" role="img"
+                 aria-label="@L["Home.Month.Usual", m.Today.Day, ReportCharts.Money(m.UsualCents)]">
+                <span class="home-month-fill @(m.SoFarCents > m.UsualCents ? "over" : null)"
+                      style="width:@((m.SoFarCents * 100m / scale).ToString("0.#", CultureInfo.InvariantCulture))%"></span>
+                <span class="home-month-mark" style="left:@((m.UsualCents * 100m / scale).ToString("0.#", CultureInfo.InvariantCulture))%"></span>
+            </div>
+        }
+        <div class="home-card-sub">
+            @if (m.ComparisonMonths > 0)
+            {
+                <span>@L["Home.Month.Usual", m.Today.Day, ReportCharts.Money(m.UsualCents)]</span>
+                @if (m.Change is { } change && Math.Abs(change) >= 0.01m)
+                {
+                    <span class="home-month-change">@(change > 0 ? "▲" : "▼") @Math.Abs(change).ToString("P0", culture)</span>
+                }
+            }
+            else
+            {
+                <span>@L["Home.Month.NoHistory"]</span>
+            }
+        </div>
+        @if (m.TopCategoryCents > 0)
+        {
+            <div class="home-card-sub">
+                @L["Home.Month.Top"]
+                @(m.TopCategory is { } c ? $"{c.Icon} {L.CategoryName(c)}" : L["Expenses.Category.None"].Value)
+                · @ReportCharts.Money(m.TopCategoryCents)
+            </div>
+        }
+    </a>
+}
+
+@if (d.Agenda.Count > 0)
+{
+    <div class="home-card" data-home="agenda">
+        <div class="home-card-head"><span class="home-card-title">📅 @L["Home.Agenda.Title"]</span></div>
+        <ul class="home-agenda">
+            @foreach (var item in d.Agenda)
+            {
+                var when = item.Date == d.Today ? L["Home.Agenda.Today"].Value
+                    : item.Date == d.Today.AddDays(1) ? L["Home.Agenda.Tomorrow"].Value
+                    : item.Date.ToString("ddd d", culture);
+                var href = item.Kind == AgendaKind.Task ? $"/h/{h}/tasks" : $"/h/{h}/Expenses/Recurring";
+                var icon = item.Kind switch { AgendaKind.Task => "✅", AgendaKind.Installment => "💳", _ => "🔁" };
+                <li>
+                    <a href="@href">
+                        <span class="home-agenda-when">@when</span>
+                        <span class="home-agenda-what">
+                            @icon @item.Title
+                            @if (item.Number is { } n && item.Count is { } count)
+                            {
+                                <span class="home-agenda-meta">@n/@count</span>
+                            }
+                            @if (item.IsMine)
+                            {
+                                <span class="home-agenda-meta">@L["Home.Agenda.You"]</span>
+                            }
+                        </span>
+                        @if (item.Cents > 0)
+                        {
+                            <span class="home-agenda-amount">@ReportCharts.Money(item.Cents)</span>
+                        }
+                    </a>
+                </li>
+            }
+        </ul>
+    </div>
+}
+</div>

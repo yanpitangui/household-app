@@ -9,6 +9,7 @@ using Microsoft.Extensions.Compliance.Classification;
 using Microsoft.Extensions.Compliance.Redaction;
 using Microsoft.Extensions.Localization;
 using HouseholdApp.Application.Modules.Expenses;
+using HouseholdApp.Application.Modules.Home;
 using HouseholdApp.Application.Modules.Expenses.Infrastructure;
 using HouseholdApp.Application.Modules.Households;
 using HouseholdApp.Application.Modules.Identity;
@@ -128,6 +129,7 @@ builder.Services.AddHttpClient<IRecipeImporter, SchemaOrgRecipeImporter>(client 
 var connStr = builder.Configuration.GetConnectionString("householdapp")
     ?? throw new InvalidOperationException("Missing connection string 'householdapp'");
 builder.Services.AddExpensesModule(connStr);
+builder.Services.AddHomeModule();
 builder.Services.AddScheduler(connStr);
 builder.Services.AddEventHandler<ExpenseRecorded, ExpenseRealtimeNotifier>();
 builder.Services.AddEventHandler<ExpenseVoided, ExpenseRealtimeNotifier>();
