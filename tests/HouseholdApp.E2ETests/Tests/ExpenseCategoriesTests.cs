@@ -26,9 +26,12 @@ public class ExpenseCategoriesTests(PlaywrightFixture pw)
         var groupId = await page.CreateGroupAsync(pw.AppUrl, householdId, "Home");
 
         await page.GotoAsync($"{pw.AppUrl}/h/{householdId}/expenses/record?group={groupId}");
+        // The description's category suggestion answers after the pick, as on a slow connection: the pick must win.
+        var suggestion = page.WaitForResponseAsync(r => r.Url.Contains("handler=SuggestCategory"));
         await page.FillAsync("input[name='Description']", "Weekly market");
         await page.FillMoneyAsync("input[data-money='Amount']", "80");
         await PickAsync(page.Locator("#panel-a"), "Groceries");
+        await suggestion;
         await page.RunAndWaitForNavigationAsync(
             () => page.ClickAsync("button[type='submit']:has-text('Record')"),
             new() { UrlFunc = url => ExpensesPageHelpers.IsGroupPage(url, groupId) });

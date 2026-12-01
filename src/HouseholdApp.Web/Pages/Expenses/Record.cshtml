@@ -312,7 +312,9 @@
         const desc = document.getElementById('desc-input');
         if (!picker || !desc) return;
         let touched = @(Model.CategoryId is not null || Model.ExpenseId is not null || Model.PlanId is not null || Model.RecurringId is not null ? "true" : "false");
-        picker.addEventListener('change', (e) => { if (e.isTrusted) touched = true; });
+        // Only a person's pick fires change (the custom dropdown dispatches it on click); suggestions set the value
+        // directly, so any change means the user chose and later suggestions must leave it alone.
+        picker.addEventListener('change', () => { touched = true; });
         const url = '@Html.Raw(Url.Page("Record", "SuggestCategory", new { householdId = Model.HouseholdId }))';
         let timer, seq = 0;
         desc.addEventListener('input', () => {
