@@ -1,0 +1,144 @@
+@page "/h/{householdId:guid}/Expenses/Reports"
+@model HouseholdApp.Web.Pages.Expenses.ExpenseReportsModel
+@using System.Globalization
+@using HouseholdApp.Application.Modules.Expenses.Application.Reports
+@{
+    ViewData["Title"] = L["Reports.Title"];
+    var totals = Model.Report.Totals;
+    var locale = CultureInfo.CurrentCulture.Name;
+    string Change(long current, long baseline) =>
+        baseline == 0 ? "—" : ((current - baseline) / (decimal)baseline).ToString("+0%;−0%;0%", CultureInfo.CurrentCulture);
+    var categoryRows = Model.Report.ByCategory
+        .Select(s => (Label: ReportCharts.CategoryLabel(s, L), s.Cents, s.Count,
+            Link: Model.ExpensesLink(categoryId: s.Category?.Id, uncategorized: s.Category is null, title: ReportCharts.CategoryLabel(s, L))))
+        .ToList();
+    var groupRows = Model.Report.ByGroup
+        .Select(s => (Label: $"{s.Icon} {s.Name}", s.Cents, s.Count, Link: Model.ExpensesLink(groupId: s.GroupId, title: $"{s.Icon} {s.Name}")))
+        .ToList();
+    int Height(int rows) => Math.Max(rows, 1) * 34 + 16;
+}
+
+@section Scripts {
+    <script src="~/lib/echarts/echarts.min.js" asp-append-version="true"></script>
+    <script src="~/lib/echarts/langPT-br.js" asp-append-version="true"></script>
+    <script src="~/js/charts.js" asp-append-version="true"></script>
+}
+
+<div class="page-heading">
+    <span>@L["Reports.Title"]</span>
+    <a asp-page="Index" asp-route-householdId="@Model.HouseholdId" style="font-family:var(--font-body); font-size:13px; color:var(--text-muted); text-decoration:none; font-weight:500">← @L["Action.Back"]</a>
+</div>
+
+<div class="report-controls">
+    <nav class="repeat-seg report-seg" aria-label="@L["Reports.Granularity"]">
+        @foreach (var (g, key) in new[] { (ReportGranularity.Month, "Reports.Month"), (ReportGranularity.Quarter, "Reports.Quarter"), (ReportGranularity.Year, "Reports.Year") })
+        {
+            <a href="@Model.Link(granularity: g)" class="repeat-seg-opt @(Model.Period.Granularity == g ? "active" : "")"
+               aria-current="@(Model.Period.Granularity == g ? "true" : null)">@L[key]</a>
+        }
+    </nav>
+    <nav class="repeat-seg report-seg" aria-label="@L["Reports.Perspective"]">
+        @foreach (var (v, key) in new[] { (ReportPerspective.Household, "Reports.Household"), (ReportPerspective.Me, "Reports.Me") })
+        {
+            <a href="@Model.Link(perspective: v)" class="repeat-seg-opt @(Model.Perspective == v ? "active" : "")"
+               aria-current="@(Model.Perspective == v ? "true" : null)">@L[key]</a>
+        }
+    </nav>
+</div>
+
+<div class="report-period">
+    <a href="@Model.Link(period: Model.Period.Previous)" class="report-period-arrow" aria-label="@L["Reports.Previous"]">‹</a>
+    <strong id="report-period-label">@ReportCharts.LongLabel(Model.Period, L)</strong>
+    @if (Model.Period.Start < Model.Current.Start)
+    {
+        <a href="@Model.Link(period: Model.Period.Next)" class="report-period-arrow" aria-label="@L["Reports.Next"]">›</a>
+    }
+    else
+    {
+        <span class="report-period-arrow disabled" aria-hidden="true">›</span>
+    }
+</div>
+
+<div class="report-tiles">
+    <div class="report-tile">
+        <div class="report-tile-label">@L[Model.Perspective == ReportPerspective.Me ? "Reports.Tile.MyTotal" : "Reports.Tile.Total"]</div>
+        <div class="report-tile-value" id="report-total">@ReportCharts.Money(totals.TotalCents)</div>
+        <div class="report-tile-sub">@L["Reports.ExpenseCount", totals.Count]</div>
+    </div>
+    <div class="report-tile">
+        <div class="report-tile-label">@L["Reports.Tile.VsPrevious", ReportCharts.LongLabel(Model.Period.Previous, L)]</div>
+        <div class="report-tile-value">@Change(totals.TotalCents, totals.PreviousCents)</div>
+        <div class="report-tile-sub">@ReportCharts.Money(totals.PreviousCents)</div>
+    </div>
+    <div class="report-tile">
+        <div class="report-tile-label">@L["Reports.Tile.VsLastYear", ReportCharts.LongLabel(Model.Period.SameLastYear, L)]</div>
+        <div class="report-tile-value">@Change(totals.TotalCents, totals.SameLastYearCents)</div>
+        <div class="report-tile-sub">@ReportCharts.Money(totals.SameLastYearCents)</div>
+    </div>
+    @if (totals.MonthlyAverageCents is { } average)
+    {
+        <div class="report-tile">
+            <div class="report-tile-label">@L["Reports.Tile.MonthlyAverage"]</div>
+            <div class="report-tile-value">@ReportCharts.Money(average)</div>
+        </div>
+    }
+</div>
+
+<section class="app-card report-card" aria-labelledby="report-trend-title">
+    <h2 class="report-card-title" id="report-trend-title">@L["Reports.Trend.Title." + Model.Period.Granularity, totals.Trend.Count]</h2>
+    <div class="report-chart" style="height:240px" data-locale="@locale"
+         data-chart="@ReportCharts.Trend(Model.Report, L, p => Model.Link(period: p)).ToJson()"
+         role="img" aria-label="@L["Reports.Trend.Title." + Model.Period.Granularity, totals.Trend.Count]"></div>
+    <p class="report-hint">@L["Reports.Trend.Hint"]</p>
+</section>
+
+@if (totals.Count == 0)
+{
+    <div class="app-card report-card"><p class="mb-0">@L["Reports.Empty"]</p></div>
+}
+else
+{
+    <section class="app-card report-card" aria-labelledby="report-cat-title">
+        <h2 class="report-card-title" id="report-cat-title">@L["Reports.ByCategory"]</h2>
+        <div class="report-chart" style="height:@(Height(categoryRows.Count))px" data-locale="@locale"
+             data-chart="@ReportCharts.Breakdown(categoryRows, totals.TotalCents, L).ToJson()"
+             role="img" aria-label="@L["Reports.ByCategory"]"></div>
+        <ul class="report-table visually-hidden">
+            @foreach (var r in categoryRows) { <li>@r.Label: @ReportCharts.Money(r.Cents)</li> }
+        </ul>
+    </section>
+
+    <section class="app-card report-card" aria-labelledby="report-group-title">
+        <h2 class="report-card-title" id="report-group-title">@L["Reports.ByGroup"]</h2>
+        <div class="report-chart" style="height:@(Height(groupRows.Count))px" data-locale="@locale"
+             data-chart="@ReportCharts.Breakdown(groupRows, totals.TotalCents, L).ToJson()"
+             role="img" aria-label="@L["Reports.ByGroup"]"></div>
+        <ul class="report-table visually-hidden">
+            @foreach (var r in groupRows) { <li>@r.Label: @ReportCharts.Money(r.Cents)</li> }
+        </ul>
+    </section>
+
+    <div id="report-drill" aria-live="polite"></div>
+
+    @if (Model.Report.Members.Count > 0)
+    {
+        <section class="app-card report-card" aria-labelledby="report-members-title">
+            <h2 class="report-card-title" id="report-members-title">@L["Reports.PaidVsShare"]</h2>
+            <div class="report-chart" style="height:@(Height(Model.Report.Members.Count) + 40)px" data-locale="@locale"
+                 data-chart="@ReportCharts.PaidVsShare(Model.Report, L).ToJson()"
+                 role="img" aria-label="@L["Reports.PaidVsShare"]"></div>
+            <ul class="report-members">
+                @foreach (var m in Model.Report.Members)
+                {
+                    <li>
+                        <strong>@m.DisplayName</strong>
+                        @L["Reports.PaidShareLine", ReportCharts.Money(m.PaidCents), ReportCharts.Money(m.ShareCents)]
+                    </li>
+                }
+            </ul>
+            <p class="report-hint">@L["Reports.PaidVsShare.Hint"]</p>
+        </section>
+    }
+}
+
+<partial name="_ExpenseSheetHost" />

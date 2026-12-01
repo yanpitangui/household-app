@@ -24,6 +24,9 @@
     <a asp-page="Activity" asp-route-householdId="@Model.HouseholdId" class="expenses-secondary-link">
         🕒 @L["Expenses.Activity"]
     </a>
+    <a asp-page="Reports" asp-route-householdId="@Model.HouseholdId" class="expenses-secondary-link">
+        📊 @L["Reports.Title"]
+    </a>
     @if (Model.CanManage)
     {
         <a asp-page="Categories" asp-route-householdId="@Model.HouseholdId" class="expenses-secondary-link">

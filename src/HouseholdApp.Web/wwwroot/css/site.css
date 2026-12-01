@@ -1398,10 +1398,10 @@ select.input-validation-error + .app-select .app-select-toggle {
 }
 .expenses-settle-btn:hover { background: rgba(59,130,246,0.18); color: #93c5fd; }
 .expenses-secondary-links {
-    display: flex; gap: 8px; margin-bottom: 6px;
+    display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px;
 }
 .expenses-secondary-link {
-    flex: 1; text-align: center;
+    flex: 1 1 auto; text-align: center; white-space: nowrap;
     background: var(--card-bg);
     border: 1px solid var(--border-color);
     border-radius: 12px; padding: 10px 12px;
@@ -2423,3 +2423,31 @@ a.activity-chip:hover { color: var(--text-primary); border-color: rgba(184,168,1
 .expense-category-field form { width: 100%; margin: 0; }
 .category-chip-button { background: none; border: 1px solid var(--border-color); border-radius: 999px; padding: 4px 12px; font-size: 13px; color: var(--text-primary); }
 .category-change { color: var(--text-secondary); margin-left: 6px; font-size: 12px; }
+
+/* ── Expense reports ────────────────────────────────────────────── */
+.report-controls { display: flex; gap: 8px; flex-wrap: wrap; }
+.report-seg { flex: 1 1 220px; }
+.report-seg .repeat-seg-opt { text-align: center; text-decoration: none; }
+.report-period { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 4px 0 14px; font-size: 17px; }
+.report-period strong { min-width: 12ch; text-align: center; text-transform: capitalize; }
+.report-period-arrow { font-size: 24px; line-height: 1; padding: 4px 12px; border-radius: 10px; color: var(--text-primary); text-decoration: none; }
+.report-period-arrow:hover { background: var(--card-bg-hover); color: var(--text-primary); }
+.report-period-arrow.disabled { opacity: 0.25; }
+.report-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.report-tile { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 14px; padding: 12px 14px; }
+.report-tile-label { font-size: 12px; color: var(--text-secondary); }
+.report-tile-value { font-size: 22px; font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.report-tile-sub { font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.report-card { margin-bottom: 12px; }
+.report-card-title { font-family: var(--font-body); font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text-primary); }
+.report-chart { width: 100%; }
+.report-hint { font-size: 12px; color: var(--text-secondary); margin: 6px 0 0; font-weight: 400; }
+.report-members { list-style: none; padding: 0; margin: 8px 0 0; font-size: 13px; color: var(--text-secondary); }
+.report-members strong { color: var(--text-primary); margin-right: 6px; }
+.report-expense-list { list-style: none; padding: 0; margin: 0; }
+.report-expense { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border-color); }
+.report-expense:last-child { border-bottom: none; }
+.report-expense-open { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; background: none; border: none; padding: 0; color: var(--text-primary); text-align: left; }
+.report-expense-desc { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.report-expense-meta { font-size: 12px; color: var(--text-secondary); }
+.report-expense-amount { display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }

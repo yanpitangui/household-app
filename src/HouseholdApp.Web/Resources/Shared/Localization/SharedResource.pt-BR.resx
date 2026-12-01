@@ -974,4 +974,103 @@
   <data name="Expenses.Category.Choose" xml:space="preserve">
     <value>Escolha uma categoria…</value>
   </data>
+  <data name="Reports.Title" xml:space="preserve">
+    <value>Relatórios</value>
+  </data>
+  <data name="Reports.Granularity" xml:space="preserve">
+    <value>Duração do período</value>
+  </data>
+  <data name="Reports.Month" xml:space="preserve">
+    <value>Mês</value>
+  </data>
+  <data name="Reports.Quarter" xml:space="preserve">
+    <value>Trimestre</value>
+  </data>
+  <data name="Reports.Year" xml:space="preserve">
+    <value>Ano</value>
+  </data>
+  <data name="Reports.Perspective" xml:space="preserve">
+    <value>De quem são os gastos</value>
+  </data>
+  <data name="Reports.Household" xml:space="preserve">
+    <value>Casa</value>
+  </data>
+  <data name="Reports.Me" xml:space="preserve">
+    <value>Eu</value>
+  </data>
+  <data name="Reports.Previous" xml:space="preserve">
+    <value>Período anterior</value>
+  </data>
+  <data name="Reports.Next" xml:space="preserve">
+    <value>Próximo período</value>
+  </data>
+  <data name="Reports.QuarterShort" xml:space="preserve">
+    <value>T{0} {1}</value>
+  </data>
+  <data name="Reports.QuarterLong" xml:space="preserve">
+    <value>{0}º trimestre de {1}</value>
+  </data>
+  <data name="Reports.Tile.Total" xml:space="preserve">
+    <value>Gasto da casa</value>
+  </data>
+  <data name="Reports.Tile.MyTotal" xml:space="preserve">
+    <value>Minha parte</value>
+  </data>
+  <data name="Reports.Tile.VsPrevious" xml:space="preserve">
+    <value>vs {0}</value>
+  </data>
+  <data name="Reports.Tile.VsLastYear" xml:space="preserve">
+    <value>vs {0}</value>
+  </data>
+  <data name="Reports.Tile.MonthlyAverage" xml:space="preserve">
+    <value>Média mensal</value>
+  </data>
+  <data name="Reports.ExpenseCount" xml:space="preserve">
+    <value>{0} despesas</value>
+  </data>
+  <data name="Reports.Trend.Title.Month" xml:space="preserve">
+    <value>Últimos {0} meses</value>
+  </data>
+  <data name="Reports.Trend.Title.Quarter" xml:space="preserve">
+    <value>Últimos {0} trimestres</value>
+  </data>
+  <data name="Reports.Trend.Title.Year" xml:space="preserve">
+    <value>Últimos {0} anos</value>
+  </data>
+  <data name="Reports.Trend.Spent" xml:space="preserve">
+    <value>Gasto</value>
+  </data>
+  <data name="Reports.Trend.PriorYear" xml:space="preserve">
+    <value>Um ano antes</value>
+  </data>
+  <data name="Reports.Trend.Hint" xml:space="preserve">
+    <value>Toque em uma barra para abrir aquele período.</value>
+  </data>
+  <data name="Reports.ByCategory" xml:space="preserve">
+    <value>Por categoria</value>
+  </data>
+  <data name="Reports.ByGroup" xml:space="preserve">
+    <value>Por grupo</value>
+  </data>
+  <data name="Reports.PaidVsShare" xml:space="preserve">
+    <value>Quem pagou vs de quem é a parte</value>
+  </data>
+  <data name="Reports.PaidVsShare.Hint" xml:space="preserve">
+    <value>Totais da casa no período, em qualquer visão. Pagar mais que a própria parte é adiantar dinheiro para os outros.</value>
+  </data>
+  <data name="Reports.Paid" xml:space="preserve">
+    <value>Pagou</value>
+  </data>
+  <data name="Reports.Share" xml:space="preserve">
+    <value>Parte</value>
+  </data>
+  <data name="Reports.PaidShareLine" xml:space="preserve">
+    <value>pagou {0} · parte {1}</value>
+  </data>
+  <data name="Reports.Empty" xml:space="preserve">
+    <value>Nenhuma despesa neste período.</value>
+  </data>
+  <data name="Reports.OfTotal" xml:space="preserve">
+    <value>de {0}</value>
+  </data>
 </root>

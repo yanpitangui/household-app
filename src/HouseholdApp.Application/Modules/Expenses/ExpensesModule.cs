@@ -56,6 +56,7 @@ public static class ExpensesModule
             opts.Schema.For<ExpenseReadModel>().Index(x => x.RecurringExpenseId);
             opts.Schema.For<ActivityEntry>().Index(x => x.RecurringExpenseId);
             opts.Schema.For<ExpenseCategoryDocument>().Index(x => x.HouseholdId);
+            opts.Schema.For<ExpenseReadModel>().Index(x => x.HouseholdId).Index(x => x.Date);
             opts.Schema.For<RecurringExpenseDocument>().Index(x => x.HouseholdId).Index(x => x.NextOccurrenceAt);
 
             opts.AutoCreateSchemaObjects = AutoCreate.All;
@@ -70,6 +71,7 @@ public static class ExpensesModule
         services.AddScoped<IExpenseImport, ExpenseImportService>();
         services.AddScoped<IExpenseCategories, ExpenseCategoryService>();
         services.AddScoped<ICategoryFill, CategoryFillService>();
+        services.AddScoped<IExpenseReports, ExpenseReportService>();
         services.AddScoped<IExpenseQueries, ExpenseQueryService>();
         services.AddScoped<IActivityFeedQueries, ActivityFeedQueryService>();
         services.AddScoped<IExpenseMemberRemoval, ExpenseMemberRemovalService>();
