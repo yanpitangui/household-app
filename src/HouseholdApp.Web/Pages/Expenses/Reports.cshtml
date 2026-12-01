@@ -124,7 +124,7 @@ else
                 {
                     <li>
                         <strong>@m.DisplayName</strong>
-                        @L["Reports.PaidShareLine", ReportCharts.Money(m.PaidCents), ReportCharts.Money(m.ShareCents)]
+                        <partial name="_PaidSpentLine" model="(m.PaidCents, m.ShareCents)" />
                     </li>
                 }
             </ul>

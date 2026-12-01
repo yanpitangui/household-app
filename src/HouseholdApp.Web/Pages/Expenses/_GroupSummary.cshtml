@@ -1,0 +1,54 @@
+@model HouseholdApp.Web.Pages.Expenses.GroupSummaryViewModel
+@using System.Globalization
+@using HouseholdApp.Web.Shared.Localization
+@{
+    var s = Model.Summary;
+    var culture = CultureInfo.CurrentCulture;
+    var top = s.Categories.Count == 0 ? 1 : Math.Max(s.Categories[0].Cents, 1);
+}
+@if (s.Count == 0)
+{
+    <p class="group-summary-empty">@L["Expenses.Group.Summary.Empty"]</p>
+    return;
+}
+<div class="insight-cards group-summary-cards">
+    <div class="insight-card">
+        <div class="insight-card-title">@L["Expenses.Group.Summary.Total"]</div>
+        <div class="insight-card-value" id="group-summary-total">@ReportCharts.Money(s.TotalCents)</div>
+        <div class="insight-card-sub">@L["Expenses.Group.Summary.Count", s.Count]</div>
+    </div>
+    <div class="insight-card">
+        <div class="insight-card-title">@L["Expenses.Group.Summary.PerDay"]</div>
+        <div class="insight-card-value">@ReportCharts.Money(s.PerDayCents)</div>
+        <div class="insight-card-sub">
+            @(s.Days == 1
+                ? L["Expenses.Group.Summary.OneDay", s.First!.Value.ToString("d", culture)]
+                : L["Expenses.Group.Summary.Span", s.First!.Value.ToString("d", culture), s.Last!.Value.ToString("d", culture), s.Days])
+        </div>
+    </div>
+</div>
+
+<div class="group-summary-section">@L["Expenses.Group.Summary.Members"] <span class="group-summary-note">(@L["Reports.BeforeSettlements"])</span></div>
+<ul class="group-summary-list">
+    @foreach (var m in s.Members)
+    {
+        <li>
+            <span>@NameFormat.First(Model.Names.GetValueOrDefault(m.UserId) ?? "?")</span>
+            <span class="group-summary-amount"><partial name="_PaidSpentLine" model="(m.PaidCents, m.ShareCents)" /></span>
+        </li>
+    }
+</ul>
+
+<div class="group-summary-section">@L["Expenses.Group.Summary.Categories"]</div>
+<ul class="group-summary-list">
+    @foreach (var c in s.Categories)
+    {
+        var label = c.CategoryId is { } id && Model.Categories.TryGetValue(id, out var cat)
+            ? $"{cat.Icon} {L.CategoryName(cat)}" : L["Expenses.Category.None"].Value;
+        <li class="group-summary-cat">
+            <span class="group-summary-cat-label">@label</span>
+            <span class="group-summary-amount">@ReportCharts.Money(c.Cents)</span>
+            <span class="group-summary-bar"><span style="width:@((c.Cents * 100m / top).ToString("0.#", CultureInfo.InvariantCulture))%"></span></span>
+        </li>
+    }
+</ul>

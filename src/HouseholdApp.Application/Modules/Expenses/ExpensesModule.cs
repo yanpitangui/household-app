@@ -72,6 +72,13 @@ public static class ExpensesModule
         services.AddScoped<IExpenseCategories, ExpenseCategoryService>();
         services.AddScoped<ICategoryFill, CategoryFillService>();
         services.AddScoped<IExpenseReports, ExpenseReportService>();
+        services.AddScoped<IGroupSummaries, GroupSummaryService>();
+        services.Decorate<IGroupSummaries, CachingGroupSummaries>();
+        services.AddEventHandler<ExpenseRecorded, ExpenseSummaryCacheInvalidationHandler>();
+        services.AddEventHandler<ExpenseVoided, ExpenseSummaryCacheInvalidationHandler>();
+        services.AddEventHandler<ExpenseCategorized, ExpenseSummaryCacheInvalidationHandler>();
+        services.AddEventHandler<ExpenseGroupDeleted, ExpenseSummaryCacheInvalidationHandler>();
+        services.AddEventHandler<ExpenseGroupRestored, ExpenseSummaryCacheInvalidationHandler>();
         services.AddScoped<IExpenseQueries, ExpenseQueryService>();
         services.AddScoped<IActivityFeedQueries, ActivityFeedQueryService>();
         services.AddScoped<IExpenseMemberRemoval, ExpenseMemberRemovalService>();

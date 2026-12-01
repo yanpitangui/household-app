@@ -30,6 +30,12 @@
 
 @await Html.PartialAsync("_BalanceCard", new BalanceCardViewModel(Model.HouseholdId, Model.Group.Balances, OutOfBand: false, Model.GroupId, Model.Group.Name))
 
+<details class="group-summary" hx-get="/h/@Model.HouseholdId/Expenses/Groups/@Model.GroupId?handler=Summary"
+         hx-trigger="toggle once" hx-target="find .group-summary-body">
+    <summary>📋 @L["Expenses.Group.Summary"]</summary>
+    <div class="group-summary-body"><span class="group-summary-loading">…</span></div>
+</details>
+
 <a href="/h/@Model.HouseholdId/expenses/settle?group=@Model.GroupId" class="expenses-settle-btn">
     ✓ @L["Expenses.SettleUp"]
 </a>

@@ -1,0 +1,13 @@
+@model (long PaidCents, long SpentCents)
+@{
+    var diff = Model.PaidCents - Model.SpentCents;
+}
+<span class="paid-spent">
+    <span>@L["Reports.PaidShareLine", ReportCharts.Money(Model.PaidCents), ReportCharts.Money(Model.SpentCents)]</span>
+    @if (diff != 0)
+    {
+        <span class="paid-spent-diff @(diff > 0 ? "more" : "less")">
+            @(diff > 0 ? L["Reports.PaidMore", ReportCharts.Money(diff)] : L["Reports.PaidLess", ReportCharts.Money(-diff)])
+        </span>
+    }
+</span>

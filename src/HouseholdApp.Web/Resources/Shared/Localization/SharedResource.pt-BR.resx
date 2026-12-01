@@ -1053,19 +1053,19 @@
     <value>Por grupo</value>
   </data>
   <data name="Reports.PaidVsShare" xml:space="preserve">
-    <value>Quem pagou vs de quem é a parte</value>
+    <value>Quem pagou vs quem gastou</value>
   </data>
   <data name="Reports.PaidVsShare.Hint" xml:space="preserve">
-    <value>Totais da casa no período, em qualquer visão. Pagar mais que a própria parte é adiantar dinheiro para os outros.</value>
+    <value>Totais da casa no período, em qualquer visão, antes dos acertos. Pagar mais do que gastou é adiantar dinheiro para os outros.</value>
   </data>
   <data name="Reports.Paid" xml:space="preserve">
     <value>Pagou</value>
   </data>
   <data name="Reports.Share" xml:space="preserve">
-    <value>Parte</value>
+    <value>Gastou</value>
   </data>
   <data name="Reports.PaidShareLine" xml:space="preserve">
-    <value>pagou {0} · parte {1}</value>
+    <value>pagou {0} · gastou {1}</value>
   </data>
   <data name="Reports.Empty" xml:space="preserve">
     <value>Nenhuma despesa neste período.</value>
@@ -1339,5 +1339,41 @@
   </data>
   <data name="Home.Agenda.You" xml:space="preserve">
     <value>você</value>
+  </data>
+  <data name="Expenses.Group.Summary" xml:space="preserve">
+    <value>Resumo</value>
+  </data>
+  <data name="Expenses.Group.Summary.Empty" xml:space="preserve">
+    <value>Nenhuma despesa ainda.</value>
+  </data>
+  <data name="Expenses.Group.Summary.Total" xml:space="preserve">
+    <value>Total gasto</value>
+  </data>
+  <data name="Expenses.Group.Summary.Count" xml:space="preserve">
+    <value>{0} despesas</value>
+  </data>
+  <data name="Expenses.Group.Summary.PerDay" xml:space="preserve">
+    <value>Por dia</value>
+  </data>
+  <data name="Expenses.Group.Summary.Span" xml:space="preserve">
+    <value>{0} – {1} · {2} dias</value>
+  </data>
+  <data name="Expenses.Group.Summary.Members" xml:space="preserve">
+    <value>Quem pagou</value>
+  </data>
+  <data name="Expenses.Group.Summary.Categories" xml:space="preserve">
+    <value>Maiores categorias</value>
+  </data>
+  <data name="Expenses.Group.Summary.OneDay" xml:space="preserve">
+    <value>{0} · 1 dia</value>
+  </data>
+  <data name="Reports.PaidMore" xml:space="preserve">
+    <value>▲ pagou {0} a mais</value>
+  </data>
+  <data name="Reports.PaidLess" xml:space="preserve">
+    <value>▼ pagou {0} a menos</value>
+  </data>
+  <data name="Reports.BeforeSettlements" xml:space="preserve">
+    <value>antes dos acertos</value>
   </data>
 </root>

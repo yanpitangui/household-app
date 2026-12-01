@@ -1,4 +1,6 @@
 using HouseholdApp.Application.Modules.Expenses.Application.Ports;
+using HouseholdApp.Application.Modules.Expenses.Application.Reports;
+using HouseholdApp.Application.Modules.Identity.Application.Ports;
 using HouseholdApp.Application.Shared.Authorization;
 using HouseholdApp.Application.Shared.Identity;
 using HouseholdApp.Web.Shared.Web;
@@ -10,7 +12,10 @@ public class ExpenseGroupModel(
     ICurrentUser currentUser,
     IHouseholdGuard guard,
     IExpenseQueries expenseQueries,
-    IExpenseCommands expenseCommands) : HouseholdPageModel(currentUser, guard)
+    IExpenseCommands expenseCommands,
+    IGroupSummaries groupSummaries,
+    IExpenseCategories categories,
+    IUserQuery users) : HouseholdPageModel(currentUser, guard)
 {
     [BindProperty(SupportsGet = true)]
     public override Guid HouseholdId { get; set; }
@@ -44,6 +49,17 @@ public class ExpenseGroupModel(
         return Page();
     }
 
+    // Loaded when the summary is first opened; names are read here because they change without expense events.
+    public async Task<IActionResult> OnGetSummaryAsync()
+    {
+        var summary = await groupSummaries.GetAsync(HouseholdId, GroupId);
+        if (summary is null) return NotFound();
+        var cats = (await categories.ListAsync(HouseholdId, includeArchived: true)).ToDictionary(c => c.Id);
+        var names = (await users.GetByIdsAsync(summary.Members.Select(m => m.UserId)))
+            .ToDictionary(u => u.Id, u => u.DisplayName);
+        return Partial("_GroupSummary", new GroupSummaryViewModel(summary, cats, names));
+    }
+
     public async Task<IActionResult> OnGetOlderAsync(string? cursor)
     {
         var page = await expenseQueries.GetOlderTimelineAsync(HouseholdId, GroupId, cursor);
@@ -72,3 +88,6 @@ public class ExpenseGroupModel(
         return RedirectToPage("Index", new { householdId = HouseholdId });
     }
 }
+
+public sealed record GroupSummaryViewModel(
+    GroupSummary Summary, IReadOnlyDictionary<Guid, ExpenseCategoryDto> Categories, IReadOnlyDictionary<Guid, string> Names);
