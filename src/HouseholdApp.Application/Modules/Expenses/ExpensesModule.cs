@@ -25,6 +25,7 @@ public static class ExpensesModule
 
             opts.Events.AddEventType<ExpenseRecorded>();
             opts.Events.AddEventType<ExpenseVoided>();
+            opts.Events.AddEventType<ExpenseCategorized>();
             opts.Events.AddEventType<SettlementRecorded>();
             opts.Events.AddEventType<ExpenseGroupDeleted>();
             opts.Events.AddEventType<ExpenseGroupRestored>();
@@ -36,7 +37,7 @@ public static class ExpensesModule
             opts.Events.AddEventType<InstallmentPlanCompleted>();
             opts.Events.AddEventType<RecurringExpenseCreated>();
             opts.Events.AddEventType<RecurringExpenseUpdated>();
-        opts.Events.AddEventType<RecurringExpenseScheduleLocalized>();
+            opts.Events.AddEventType<RecurringExpenseScheduleLocalized>();
             opts.Events.AddEventType<RecurringExpenseOccurred>();
             opts.Events.AddEventType<RecurringExpenseEnded>();
             opts.Events.AddEventType<RecurringExpensePaused>();
@@ -54,6 +55,7 @@ public static class ExpensesModule
             opts.Schema.For<InstallmentPlanDocument>().Index(x => x.HouseholdId).Index(x => x.Status);
             opts.Schema.For<ExpenseReadModel>().Index(x => x.RecurringExpenseId);
             opts.Schema.For<ActivityEntry>().Index(x => x.RecurringExpenseId);
+            opts.Schema.For<ExpenseCategoryDocument>().Index(x => x.HouseholdId);
             opts.Schema.For<RecurringExpenseDocument>().Index(x => x.HouseholdId).Index(x => x.NextOccurrenceAt);
 
             opts.AutoCreateSchemaObjects = AutoCreate.All;
@@ -66,11 +68,14 @@ public static class ExpensesModule
         services.AddScoped<IInstallmentPlanCommands, InstallmentPlanCommandService>();
         services.AddScoped<IRecurringExpenseCommands, RecurringExpenseCommandService>();
         services.AddScoped<IExpenseImport, ExpenseImportService>();
+        services.AddScoped<IExpenseCategories, ExpenseCategoryService>();
+        services.AddScoped<ICategoryFill, CategoryFillService>();
         services.AddScoped<IExpenseQueries, ExpenseQueryService>();
         services.AddScoped<IActivityFeedQueries, ActivityFeedQueryService>();
         services.AddScoped<IExpenseMemberRemoval, ExpenseMemberRemovalService>();
         services.AddEventHandler<HouseholdMemberRemoved, MemberRemovedExpenseHandler>();
         services.AddEventHandler<HouseholdCreated, DefaultExpenseGroupHandler>();
+        services.AddEventHandler<HouseholdCreated, DefaultExpenseCategoriesHandler>();
         services.AddEventHandler<ExpenseRecorded, ExpensePushNotificationHandler>();
         services.AddEventHandler<ExpenseVoided, ExpensePushNotificationHandler>();
         services.AddEventHandler<SettlementRecorded, ExpensePushNotificationHandler>();

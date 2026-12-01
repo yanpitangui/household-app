@@ -19,7 +19,8 @@ public sealed record InstallmentPlanCreated(
     DateOnly FirstDate,
     IReadOnlyList<Allocation> Allocations,
     int CatchUpCount,
-    Guid PerformedByUserId) : IDomainEvent;
+    Guid PerformedByUserId,
+    Guid? CategoryId = null) : IDomainEvent;
 
 public sealed record InstallmentPlanUpdated(
     Guid EventId,
@@ -31,7 +32,8 @@ public sealed record InstallmentPlanUpdated(
     Guid PayerId,
     SplitSegment Segment,
     string OldDescription,
-    Guid PerformedByUserId) : IDomainEvent;
+    Guid PerformedByUserId,
+    Guid? CategoryId = null) : IDomainEvent;
 
 public sealed record InstallmentPlanPaidEarly(
     Guid EventId,

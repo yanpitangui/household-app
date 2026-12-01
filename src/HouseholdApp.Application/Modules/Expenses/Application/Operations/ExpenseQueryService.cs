@@ -55,8 +55,10 @@ public sealed class ExpenseQueryService(
         }
 
         var plans = await LoadPlanSummariesAsync(recent.Expenses, ct);
+        var categories = await LoadCategoriesAsync(householdId, ct);
         var (expenses, settlements) = MapTimeline(
-            recent.Expenses, recent.Settlements, profileMap, groups.ToDictionary(g => g.Id), plans, isHome: true);
+            recent.Expenses, recent.Settlements, profileMap, groups.ToDictionary(g => g.Id), plans, categories,
+            isHome: true);
         return new ExpensesHome(
             ToViewerBalances(pairs, viewerId, profileMap, currentMembers), cards, expenses, settlements,
             recent.HasOlder, recent.FirstOlderCursor);
@@ -87,8 +89,9 @@ public sealed class ExpenseQueryService(
         var currentMembers = await CurrentMemberIdsAsync(householdId, pairs, ct);
         // GroupName stays null: the page header already names the group.
         var plans = await LoadPlanSummariesAsync(recent.Expenses, ct);
+        var categories = await LoadCategoriesAsync(householdId, ct);
         var (expenses, settlements) = MapTimeline(
-            recent.Expenses, recent.Settlements, profileMap, null, plans, isHome: false);
+            recent.Expenses, recent.Settlements, profileMap, null, plans, categories, isHome: false);
         return new GroupPage(
             group.Id, group.Name, ToViewerBalances(pairs, viewerId, profileMap, currentMembers), expenses, settlements,
             recent.HasOlder, recent.FirstOlderCursor, GroupIcons.Display(group.Icon));
@@ -136,8 +139,9 @@ public sealed class ExpenseQueryService(
 
         var profileMap = await LoadProfilesAsync(TimelineUserIds(keptE, keptS).Distinct(), ct);
         var plans = await LoadPlanSummariesAsync(keptE, ct);
+        var categories = await LoadCategoriesAsync(householdId, ct);
         var (expenses, settlements) = MapTimeline(
-            keptE, keptS, profileMap, groups.ToDictionary(x => x.Id), plans, isHome: groupId is null,
+            keptE, keptS, profileMap, groups.ToDictionary(x => x.Id), plans, categories, isHome: groupId is null,
             nameGroups: groupId is null);
         return new TimelinePage(expenses, settlements, next);
     }
@@ -162,6 +166,7 @@ public sealed class ExpenseQueryService(
         Dictionary<Guid, UserProfile> profileMap,
         Dictionary<Guid, ExpenseGroupDocument>? groups,
         Dictionary<Guid, InstallmentPlanSummary> plans,
+        Dictionary<Guid, ExpenseCategoryDto> categories,
         bool isHome,
         bool nameGroups = true)
     {
@@ -182,7 +187,8 @@ public sealed class ExpenseQueryService(
             e.RecordedAt,
             GroupOf(e.ExpenseGroupId) is { } g ? GroupIcons.Display(g.Icon) : null,
             e.Installment,
-            e.InstallmentPlanId is { } pid ? plans.GetValueOrDefault(pid) : null)).ToList();
+            e.InstallmentPlanId is { } pid ? plans.GetValueOrDefault(pid) : null,
+            Category: CategoryOf(categories, e.CategoryId))).ToList();
 
         var settlements = settlementModels.Select(s =>
         {
@@ -466,7 +472,7 @@ public sealed class ExpenseQueryService(
             remaining.Select(a => new ExpenseListParticipantDto(
                 a.UserId, profiles.GetValueOrDefault(a.UserId)?.DisplayName ?? "?", a.Cents,
                 profiles.GetValueOrDefault(a.UserId)?.PictureUrl)).ToList(),
-            plan.DownPaymentCents);
+            plan.DownPaymentCents, plan.CategoryId);
     }
 
     public async Task<RecurringExpensePage?> GetRecurringExpensePageAsync(
@@ -491,19 +497,22 @@ public sealed class ExpenseQueryService(
             profiles.GetValueOrDefault(id)?.PictureUrl);
         var split = template.Allocations.Select(a => Participant(a.UserId, a.Cents)).ToList();
         var payer = template.FundingSources.FirstOrDefault();
+        var categories = await LoadCategoriesAsync(householdId, ct);
         var rows = linked.Select(e => new ExpenseListItem(
             e.Id, e.Description, e.Date, e.TotalCents,
             e.FundingSources.Select(f => Participant(f.UserId, f.Cents)).ToList(),
             e.Allocations.Select(a => Participant(a.UserId, a.Cents)).ToList(),
             group.Name, e.RecordedAt, GroupIcons.Display(group.Icon),
-            IsVoided: e.IsVoided, IsCorrection: e.CorrectedFromExpenseId is not null)).ToList();
+            IsVoided: e.IsVoided, IsCorrection: e.CorrectedFromExpenseId is not null,
+            Category: CategoryOf(categories, e.CategoryId))).ToList();
         var total = template.FundingSources.Sum(f => f.Cents);
         return new RecurringExpensePage(
             template.Id, householdId, template.Description, template.Schedule,
             template.Status, template.NextOccurrenceAt,
             group.Id, group.Name, GroupIcons.Display(group.Icon), payer?.UserId ?? Guid.Empty,
             payer is null ? "?" : profiles.GetValueOrDefault(payer.UserId)?.DisplayName ?? "?",
-            total, split, template.Allocations.FirstOrDefault(a => a.UserId == viewerId)?.Cents ?? 0, rows);
+            total, split, template.Allocations.FirstOrDefault(a => a.UserId == viewerId)?.Cents ?? 0, rows,
+            template.CategoryId);
     }
 
     public async Task<UpcomingSummary> GetUpcomingAsync(
@@ -564,7 +573,7 @@ public sealed class ExpenseQueryService(
             e.TotalCents, e.IsVoided, e.VoidReason,
             e.FundingSources.Select(f => new FundingSourceDto(f.UserId, f.Cents)).ToList(),
             e.Allocations.Select(a => new AllocationDto(a.UserId, a.Cents)).ToList(),
-            e.RecordedAt, e.Installment, e.RecurringExpenseId);
+            e.RecordedAt, e.Installment, e.RecurringExpenseId, e.CategoryId);
     }
 
     public async Task<ExpenseSheet?> GetExpenseSheetAsync(Guid householdId, Guid expenseId, CancellationToken ct = default)
@@ -585,7 +594,9 @@ public sealed class ExpenseQueryService(
             e.FundingSources.Select(f => Participant(f.UserId, f.Cents)).ToList(),
             e.Allocations.Select(a => Participant(a.UserId, a.Cents)).ToList(),
             group.Name, e.RecordedAt, GroupIcons.Display(group.Icon), e.Installment,
-            IsVoided: e.IsVoided, IsCorrection: e.CorrectedFromExpenseId is not null);
+            IsVoided: e.IsVoided, IsCorrection: e.CorrectedFromExpenseId is not null,
+            Category: e.CategoryId is { } cid && await querySession.LoadAsync<ExpenseCategoryDocument>(cid, ct) is { } c
+                ? ExpenseCategoryService.ToDto(c) : null);
         return new ExpenseSheet(item, group.Id, e.RecurringExpenseId);
     }
 
@@ -595,6 +606,66 @@ public sealed class ExpenseQueryService(
         var groups = await querySession.QueryAsync(new ExpenseGroupsForHousehold { HouseholdId = householdId }, ct);
         return groups.Select(g => new ExpenseGroupSummary(g.Id, g.Name, g.Description, GroupIcons.Display(g.Icon))).ToList();
     }
+
+    public async Task<Guid?> SuggestCategoryAsync(Guid householdId, string description, CancellationToken ct = default)
+    {
+        var key = DescriptionKey.For(description);
+        if (key.Length == 0) return null;
+        // Keys are computed in memory, so candidates are narrowed in SQL to categorized expenses first.
+        var candidates = await querySession.Query<ExpenseReadModel>()
+            .Where(e => e.HouseholdId == householdId && !e.IsVoided && e.CategoryId != null)
+            .OrderByDescending(e => e.Date).ThenByDescending(e => e.RecordedAt)
+            .Select(e => new { e.Description, e.CategoryId })
+            .ToListAsync(ct);
+        var match = candidates.FirstOrDefault(c => DescriptionKey.For(c.Description) == key)?.CategoryId;
+        if (match is not { } id) return null;
+        var category = await querySession.LoadAsync<ExpenseCategoryDocument>(id, ct);
+        return category is { ArchivedAt: null } ? id : null;
+    }
+
+    public async Task<IReadOnlyList<UncategorizedRow>> ListUncategorizedAsync(
+        Guid householdId, Guid? groupId = null, CancellationToken ct = default)
+    {
+        var groups = (await querySession.QueryAsync(new ExpenseGroupsForHousehold { HouseholdId = householdId }, ct))
+            .Where(g => groupId is null || g.Id == groupId)
+            .ToDictionary(g => g.Id);
+        var groupIds = groups.Keys.ToList();
+        if (groupIds.Count == 0) return [];
+
+        var expenses = await querySession.Query<ExpenseReadModel>()
+            .Where(e => e.HouseholdId == householdId && !e.IsVoided && e.CategoryId == null
+                && e.ExpenseGroupId.IsOneOf(groupIds))
+            .OrderByDescending(e => e.Date).ThenByDescending(e => e.RecordedAt)
+            .ToListAsync(ct);
+
+        return expenses
+            .GroupBy(e => DescriptionKey.For(e.Description))
+            .Select(g => new UncategorizedRow(
+                g.Key, g.First().Description, g.Count(), g.Sum(e => e.TotalCents),
+                g.Min(e => e.Date), g.Max(e => e.Date),
+                g.Select(e => new UncategorizedExpense(
+                    e.Id, e.Description, e.Date, e.TotalCents, GroupIcons.Display(groups[e.ExpenseGroupId].Icon)))
+                    .ToList()))
+            .OrderByDescending(r => r.Count).ThenByDescending(r => r.LastDate)
+            .ToList();
+    }
+
+    public async Task<int> CountUncategorizedAsync(Guid householdId, CancellationToken ct = default)
+    {
+        var groupIds = (await querySession.QueryAsync(new ExpenseGroupsForHousehold { HouseholdId = householdId }, ct))
+            .Select(g => g.Id).ToList();
+        if (groupIds.Count == 0) return 0;
+        return await querySession.Query<ExpenseReadModel>()
+            .CountAsync(e => e.HouseholdId == householdId && !e.IsVoided && e.CategoryId == null
+                && e.ExpenseGroupId.IsOneOf(groupIds), ct);
+    }
+
+    private async Task<Dictionary<Guid, ExpenseCategoryDto>> LoadCategoriesAsync(Guid householdId, CancellationToken ct) =>
+        (await querySession.Query<ExpenseCategoryDocument>().Where(c => c.HouseholdId == householdId).ToListAsync(ct))
+        .ToDictionary(c => c.Id, ExpenseCategoryService.ToDto);
+
+    private static ExpenseCategoryDto? CategoryOf(Dictionary<Guid, ExpenseCategoryDto> categories, Guid? id) =>
+        id is { } c ? categories.GetValueOrDefault(c) : null;
 
     public async Task<GroupScheduleCounts> GetGroupScheduleCountsAsync(
         Guid householdId, Guid groupId, CancellationToken ct = default)

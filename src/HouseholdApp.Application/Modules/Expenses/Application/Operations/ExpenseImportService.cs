@@ -44,11 +44,18 @@ public sealed class ExpenseImportService(
 
         using var _ = dispatchScope.Suppress();
 
+        // Splitwise categories that match a household category come along; the rest stay uncategorized and can be
+        // mapped later from the category fill page.
+        var household = (await new ExpenseCategoryService(session, time).ListAsync(householdId, includeArchived: true, ct))
+            .Select(c => (c.Id, c.Key, c.Name, c.IsArchived)).ToList();
+        var categoryFor = plan.Expenses.Select(e => e.Category).Distinct()
+            .ToDictionary(c => c, c => SplitwiseCategoryDefaults.For(c, household) is CategoryTarget.Existing x ? x.CategoryId : (Guid?)null);
+
         // Every event is built before the first write so domain errors surface with nothing stored.
         var group = ExpenseGroup.Create(householdId, name, null, [], time.GetUtcNow());
         List<(Guid StreamId, object[] Events)> streams = [];
         foreach (var expense in plan.Expenses)
-            streams.Add(BuildExpense(householdId, group.Id, expense, memberForColumn));
+            streams.Add(BuildExpense(householdId, group.Id, expense, memberForColumn, categoryFor[expense.Category]));
         foreach (var settlement in plan.Settlements)
             streams.Add(BuildSettlement(householdId, group.Id, settlement, memberForColumn));
 
@@ -92,7 +99,8 @@ public sealed class ExpenseImportService(
     // OccurredAt is the row date at noon UTC plus the CSV line in milliseconds, so the day reads
     // correctly in any local time zone, same-day entries keep their file order and stay distinct
     // for feed paging; the actor mirrors the original payer.
-    private static (Guid, object[]) BuildExpense(Guid householdId, Guid groupId, PlannedExpense planned, IReadOnlyList<Guid> members)
+    private static (Guid, object[]) BuildExpense(
+        Guid householdId, Guid groupId, PlannedExpense planned, IReadOnlyList<Guid> members, Guid? categoryId)
     {
         var date = ToTimestamp(planned.Date);
         var occurredAt = date.AddHours(12).AddMilliseconds(planned.LineNumber);
@@ -106,7 +114,7 @@ public sealed class ExpenseImportService(
         var expense = Expense.Record(
             householdId, groupId, planned.Description, date,
             [new FundingSource(payer, planned.CostCents)], allocations,
-            now: occurredAt, performedByUserId: payer, id: Guid.CreateVersion7(occurredAt));
+            now: occurredAt, performedByUserId: payer, id: Guid.CreateVersion7(occurredAt), categoryId: categoryId);
         return (expense.Id, expense.DomainEvents.Cast<object>().ToArray());
     }
 

@@ -11,12 +11,12 @@ public interface IRecurringExpenseCommands
     Task<Guid> CreateAsync(
         Guid householdId, Guid groupId, string description, RecurrenceSchedule schedule,
         IReadOnlyList<FundingSourceDto> fundingSources, IReadOnlyList<AllocationDto> allocations, bool catchUp,
-        CancellationToken ct = default);
+        Guid? categoryId = null, CancellationToken ct = default);
 
     Task UpdateAsync(
         Guid householdId, Guid recurringExpenseId, string description, RecurrenceSchedule schedule,
         IReadOnlyList<FundingSourceDto> fundingSources, IReadOnlyList<AllocationDto> allocations,
-        CancellationToken ct = default);
+        Guid? categoryId, CancellationToken ct = default);
 
     Task EndAsync(Guid householdId, Guid recurringExpenseId, CancellationToken ct = default);
 

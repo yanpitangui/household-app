@@ -7,12 +7,12 @@ public interface IInstallmentPlanCommands
         Guid householdId, Guid groupId, string description, Guid payerId, long totalCents, long downPaymentCents,
         int count,
         DateOnly purchaseDate, DateOnly firstDate, IReadOnlyList<AllocationDto> allocations,
-        CancellationToken ct = default);
+        Guid? categoryId = null, CancellationToken ct = default);
 
-    /// <summary>Description, payer and split for the installments not created yet.</summary>
+    /// <summary>Description, payer, split and category for the installments not created yet.</summary>
     Task UpdateAsync(
         Guid householdId, Guid planId, string description, Guid payerId, IReadOnlyList<AllocationDto> allocations,
-        CancellationToken ct = default);
+        Guid? categoryId, CancellationToken ct = default);
 
     /// <summary>Early Payoff; returns the payoff Expense id.</summary>
     Task<Guid> PayRemainingEarlyAsync(

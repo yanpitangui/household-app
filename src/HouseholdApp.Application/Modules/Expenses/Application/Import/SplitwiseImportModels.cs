@@ -34,7 +34,7 @@ public enum SplitwiseRowKind { Expense, Payment }
 /// <summary>One data row. NetCents holds, per person column, what they paid minus what they owe.</summary>
 public sealed record SplitwiseRow(
     int LineNumber, DateOnly Date, string Description, SplitwiseRowKind Kind,
-    long CostCents, IReadOnlyList<long> NetCents);
+    long CostCents, IReadOnlyList<long> NetCents, string Category = "");
 
 public sealed record ParsedSplitwiseFile(
     IReadOnlyList<string> People, IReadOnlyList<SplitwiseRow> Rows, IReadOnlyList<long> ReportedNetCents);
@@ -44,7 +44,7 @@ public sealed record ParseResult(ParsedSplitwiseFile? File, IReadOnlyList<Import
 /// <summary>Expense with a single payer column; shares are in centavos and sum to CostCents.</summary>
 public sealed record PlannedExpense(
     int LineNumber, DateOnly Date, string Description, int PayerColumn,
-    long CostCents, long PayerShareCents, long OtherShareCents);
+    long CostCents, long PayerShareCents, long OtherShareCents, string Category = "");
 
 public sealed record PlannedSettlement(int LineNumber, DateOnly Date, int PayerColumn, long Cents);
 

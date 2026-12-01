@@ -17,6 +17,7 @@ public sealed class RecurringExpenseDocument
     public DateTimeOffset NextOccurrenceAt { get; set; }
     public RecurringExpenseStatus Status { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+    public Guid? CategoryId { get; set; }
 }
 
 public partial class RecurringExpenseProjection : SingleStreamProjection<RecurringExpenseDocument, Guid>
@@ -33,6 +34,7 @@ public partial class RecurringExpenseProjection : SingleStreamProjection<Recurri
         doc.NextOccurrenceAt = e.NextOccurrenceAt;
         doc.Status = RecurringExpenseStatus.Active;
         doc.CreatedAt = e.OccurredAt;
+        doc.CategoryId = e.CategoryId;
     }
 
     public void Apply(RecurringExpenseUpdated e, RecurringExpenseDocument doc)
@@ -42,6 +44,7 @@ public partial class RecurringExpenseProjection : SingleStreamProjection<Recurri
         doc.Allocations = e.Allocations;
         doc.Schedule = e.Schedule;
         doc.NextOccurrenceAt = e.NextOccurrenceAt;
+        doc.CategoryId = e.CategoryId;
     }
 
     public void Apply(RecurringExpenseScheduleLocalized e, RecurringExpenseDocument doc) => doc.Schedule = e.Schedule;

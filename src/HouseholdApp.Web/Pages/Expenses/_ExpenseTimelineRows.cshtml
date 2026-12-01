@@ -86,9 +86,7 @@
                     <span class="expenses-date-month">@e.Date.ToString("MMM")</span>
                     <span class="expenses-date-day">@e.Date.Day</span>
                 </div>
-                <div class="list-row-icon" style="background:rgba(59,130,246,0.12);width:30px;height:30px;border-radius:8px;font-size:14px;flex-shrink:0">
-                    💳
-                </div>
+                <div class="list-row-icon expense-row-icon" id="exp-icon-@e.Id.ToString("N")">@(e.Category?.Icon ?? "💳")</div>
                 <div class="list-row-body">
                     <div class="list-row-name">
                         @e.Description
@@ -201,6 +199,7 @@
                             e.Installment is { IsPayoff: false } own ? own.Number : null,
                             "Expenses.Plan.Tag.This", Compact: true, ShowFooter: true))
                 }
+                @await Html.PartialAsync("~/Pages/Expenses/_CategoryField.cshtml", new CategoryFieldViewModel(Model.HouseholdId, e.Id, e.Category, "row"))
                 @if (e.RecordedAt is { } recordedAt)
                 {
                     <div class="expense-breakdown-recorded">@L["Expenses.Breakdown.RecordedAt", Tz.ToLocal(recordedAt).ToString("g", CultureInfo.CurrentCulture)]</div>

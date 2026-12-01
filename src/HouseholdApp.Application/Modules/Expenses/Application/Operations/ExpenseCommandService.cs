@@ -17,13 +17,14 @@ public sealed class ExpenseCommandService(
     public async Task<Guid> RecordExpenseAsync(
         Guid householdId, Guid expenseGroupId, string description, DateTimeOffset date,
         IReadOnlyList<FundingSourceDto> fundingSources, IReadOnlyList<AllocationDto> allocations,
-        CancellationToken ct = default)
+        Guid? categoryId = null, CancellationToken ct = default)
     {
         await EnsureActiveOwnedGroupAsync(householdId, expenseGroupId, ct);
+        await EnsureUsableCategoryAsync(session, householdId, categoryId, keep: null, ct);
         var expense = Expense.Record(
             householdId, expenseGroupId, description, date,
             ToDomain(fundingSources), ToDomain(allocations),
-            time.GetUtcNow(), currentUser.Id);
+            time.GetUtcNow(), currentUser.Id, categoryId: categoryId);
 
         session.Events.Append(expense.Id, expense.DomainEvents.ToArray());
         await session.SaveChangesAsync(ct);
@@ -44,12 +45,13 @@ public sealed class ExpenseCommandService(
     public async Task<Guid> EditExpenseAsync(
         Guid householdId, Guid expenseId, string description, DateTimeOffset date,
         IReadOnlyList<FundingSourceDto> fundingSources, IReadOnlyList<AllocationDto> allocations,
-        CancellationToken ct = default)
+        Guid? categoryId = null, CancellationToken ct = default)
     {
         var old = await session.Events.AggregateStreamAsync<Expense>(expenseId, token: ct);
         if (old is null || old.HouseholdId != householdId)
             throw new DomainRuleException("Errors.Expense.NotFound", "Expense not found.");
         await EnsureGroupNotDeletedAsync(old.ExpenseGroupId, ct);
+        await EnsureUsableCategoryAsync(session, householdId, categoryId, keep: old.CategoryId, ct);
 
         var replacementId = Guid.CreateVersion7();
         old.Void("Edited", time.GetUtcNow(), currentUser.Id, correctedByExpenseId: replacementId);
@@ -57,13 +59,54 @@ public sealed class ExpenseCommandService(
             old.HouseholdId, old.ExpenseGroupId, description, date,
             ToDomain(fundingSources), ToDomain(allocations),
             time.GetUtcNow(), currentUser.Id, id: replacementId, correctedFromExpenseId: expenseId,
-            recurringExpenseId: old.RecurringExpenseId, installment: old.Installment);
+            recurringExpenseId: old.RecurringExpenseId, installment: old.Installment, categoryId: categoryId);
 
         session.Events.Append(expenseId, old.DomainEvents.ToArray());
         session.Events.Append(replacement.Id, replacement.DomainEvents.ToArray());
         await session.SaveChangesAsync(ct);
 
         return replacement.Id;
+    }
+
+    public Task<int> CategorizeAsync(
+        Guid householdId, IReadOnlyList<Guid> expenseIds, Guid? categoryId, Guid? batchId = null,
+        CancellationToken ct = default) =>
+        CategorizeManyAsync(householdId, expenseIds.Distinct().ToDictionary(id => id, _ => categoryId), batchId, ct);
+
+    // Decided from ExpenseReadModel, which inline projections keep current, so a bulk change of any size is a few
+    // queries and one save.
+    public async Task<int> CategorizeManyAsync(
+        Guid householdId, IReadOnlyDictionary<Guid, Guid?> categoryByExpense, Guid? batchId = null,
+        CancellationToken ct = default)
+    {
+        if (categoryByExpense.Count == 0) return 0;
+        foreach (var categoryId in categoryByExpense.Values.Distinct())
+            await EnsureUsableCategoryAsync(session, householdId, categoryId, keep: null, ct);
+
+        var ids = categoryByExpense.Keys.ToList();
+        var expenses = await session.Query<ExpenseReadModel>()
+            .Where(e => e.HouseholdId == householdId && e.Id.IsOneOf(ids))
+            .ToListAsync(ct);
+        if (expenses.Count != ids.Count)
+            throw new DomainRuleException("Errors.Expense.NotFound", "Expense not found.");
+        var groupIds = expenses.Select(e => e.ExpenseGroupId).Distinct().ToList();
+        var deletedGroup = await session.Query<ExpenseGroupDocument>()
+            .AnyAsync(g => g.Id.IsOneOf(groupIds) && g.DeletedAt != null, ct);
+        if (deletedGroup)
+            throw new DomainRuleException("Expenses.Group.Gone", "Expense group is deleted.");
+
+        var now = time.GetUtcNow();
+        var changed = 0;
+        foreach (var e in expenses)
+        {
+            var categorized = Expense.Categorize(
+                e.Id, householdId, e.CategoryId, e.IsVoided, categoryByExpense[e.Id], now, currentUser.Id, batchId);
+            if (categorized is null) continue;
+            session.Events.Append(e.Id, categorized);
+            changed++;
+        }
+        if (changed > 0) await session.SaveChangesAsync(ct);
+        return changed;
     }
 
     public async Task<Guid> RecordGroupSettlementAsync(
@@ -202,6 +245,21 @@ public sealed class ExpenseCommandService(
         var group = await session.LoadAsync<ExpenseGroupDocument>(groupId, ct);
         if (group?.DeletedAt is not null)
             throw new DomainRuleException("Expenses.Group.Gone", "Expense group is deleted.");
+    }
+
+    /// <summary>
+    /// A category set on an expense or template must belong to the household and be active; <paramref name="keep"/>
+    /// (the current one) stays allowed even when archived since then.
+    /// </summary>
+    internal static async Task EnsureUsableCategoryAsync(
+        IQuerySession session, Guid householdId, Guid? categoryId, Guid? keep, CancellationToken ct)
+    {
+        if (categoryId is not { } id) return;
+        var category = await session.LoadAsync<ExpenseCategoryDocument>(id, ct);
+        if (category is null || category.HouseholdId != householdId)
+            throw new DomainRuleException("Errors.Category.NotFound", "Category not found.");
+        if (category.ArchivedAt is not null && id != keep)
+            throw new DomainRuleException("Errors.Category.Archived", "This category is archived.");
     }
 
     private static List<FundingSource> ToDomain(IReadOnlyList<FundingSourceDto> dtos) =>

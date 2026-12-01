@@ -9,6 +9,10 @@
     <a asp-page="Index" asp-route-householdId="@Model.HouseholdId" style="font-family:var(--font-body); font-size:13px; color:var(--text-muted); text-decoration:none; font-weight:500">← @L["Action.Back"]</a>
 </div>
 
+<div class="app-card mb-3">
+    <a asp-page="ImportCategories" asp-route-householdId="@Model.HouseholdId">🏷️ @L["Expenses.CategoryFill.Link"]</a>
+</div>
+
 <div class="app-card mb-4">
     <p class="list-row-meta" style="margin-top:0">@L["Expenses.ImportIntro"]</p>
     @* The preview re-renders on every change; the Import button posts the whole form natively

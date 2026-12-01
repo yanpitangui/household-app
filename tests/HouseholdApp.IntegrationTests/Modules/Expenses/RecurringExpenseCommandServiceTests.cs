@@ -174,7 +174,7 @@ public sealed class RecurringExpenseCommandServiceTests(PostgresFixture db)
         {
             await BuildSut(session, noon).UpdateAsync(
                 _householdId, id, "Rent", new RecurrenceSchedule(RecurrenceFrequency.Monthly, new DateOnly(2026, 11, 20), new TimeOnly(18, 0)),
-                [new FundingSourceDto(_ana, 100_00)], [new AllocationDto(_ana, 100_00)]);
+                [new FundingSourceDto(_ana, 100_00)], [new AllocationDto(_ana, 100_00)], categoryId: null);
         }
         await SweepAsync(new DateTimeOffset(2026, 11, 20, 18, 5, 0, TimeSpan.Zero));
 
@@ -202,7 +202,7 @@ public sealed class RecurringExpenseCommandServiceTests(PostgresFixture db)
             await BuildSut(session, new DateTimeOffset(2026, 11, 20, 12, 0, 0, TimeSpan.Zero)).UpdateAsync(
                 _householdId, id, "Rent",
                 new RecurrenceSchedule(RecurrenceFrequency.Monthly, new DateOnly(2026, 11, 20), new TimeOnly(18, 0)),
-                [new FundingSourceDto(_ana, 100_00)], [new AllocationDto(_ana, 50_00), new AllocationDto(_leo, 50_00)]);
+                [new FundingSourceDto(_ana, 100_00)], [new AllocationDto(_ana, 50_00), new AllocationDto(_leo, 50_00)], categoryId: null);
         }
         await SweepAsync(new DateTimeOffset(2026, 11, 20, 18, 5, 0, TimeSpan.Zero));
 
@@ -263,7 +263,7 @@ public sealed class RecurringExpenseCommandServiceTests(PostgresFixture db)
 
         await Assert.That(async () => await sut.UpdateAsync(
                 Guid.NewGuid(), id, "Hacked", Monthly(2026, 12, 1),
-                [new FundingSourceDto(_ana, 1)], [new AllocationDto(_ana, 1)]))
+                [new FundingSourceDto(_ana, 1)], [new AllocationDto(_ana, 1)], categoryId: null))
             .Throws<InvalidOperationException>();
     }
 

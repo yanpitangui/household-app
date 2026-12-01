@@ -49,7 +49,7 @@ public static class SplitwiseImportPlanner
 
             var payerShare = row.CostCents - owedToPayer;
             expenses.Add(new PlannedExpense(
-                row.LineNumber, row.Date, row.Description, payer, row.CostCents, payerShare, owedToPayer));
+                row.LineNumber, row.Date, row.Description, payer, row.CostCents, payerShare, owedToPayer, row.Category));
         }
 
         if (errors.Count > 0) return new PlanResult(null, errors);

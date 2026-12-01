@@ -1,0 +1,99 @@
+using HouseholdApp.E2ETests.Infrastructure;
+using Microsoft.Playwright;
+
+namespace HouseholdApp.E2ETests.Tests;
+
+[ClassDataSource<PlaywrightFixture>(Shared = SharedType.PerClass)]
+public class ExpenseCategoriesTests(PlaywrightFixture pw)
+{
+    // Picks through the app's custom dropdown (site.js hides the native select), as a person would.
+    private static async Task PickAsync(ILocator scope, string name)
+    {
+        var wrapper = scope.Locator(".app-select").First;
+        await wrapper.Locator(".app-select-toggle").ClickAsync();
+        await wrapper.Locator($".app-select-item:has-text('{name}')").First.ClickAsync();
+    }
+
+    private static ILocator Row(IPage page, string description) =>
+        page.Locator($".expense-row-wrap:has(.expense-row-header:has-text('{description}'))");
+
+    [Test]
+    public async Task Recorded_category_shows_on_the_row_and_can_be_changed_in_place()
+    {
+        await using var ctx = await pw.NewAuthenticatedContextAsync();
+        var householdId = await pw.CreateHouseholdAsync(ctx, $"Cat HH {Guid.NewGuid().ToString("N")[..8]}");
+        var page = await ctx.NewTrackedPageAsync();
+        var groupId = await page.CreateGroupAsync(pw.AppUrl, householdId, "Home");
+
+        await page.GotoAsync($"{pw.AppUrl}/h/{householdId}/expenses/record?group={groupId}");
+        await page.FillAsync("input[name='Description']", "Weekly market");
+        await page.FillMoneyAsync("input[data-money='Amount']", "80");
+        await PickAsync(page.Locator("#panel-a"), "Groceries");
+        await page.RunAndWaitForNavigationAsync(
+            () => page.ClickAsync("button[type='submit']:has-text('Record')"),
+            new() { UrlFunc = url => ExpensesPageHelpers.IsGroupPage(url, groupId) });
+
+        var row = Row(page, "Weekly market");
+        await Assert.That(await row.Locator(".expense-row-icon").InnerTextAsync()).IsEqualTo("🛒");
+
+        await row.Locator(".expense-row-header").ClickAsync();
+        await row.Locator(".category-chip-button").ClickAsync();
+        await PickAsync(row.Locator(".expense-category-field"), "Restaurants");
+        await row.Locator(".category-chip-button:has-text('Restaurants')").WaitForAsync();
+        await Assert.That(await row.Locator(".expense-row-icon").InnerTextAsync()).IsEqualTo("🍽️");
+
+        await page.ReloadAsync();
+        await Assert.That(await Row(page, "Weekly market").Locator(".expense-row-icon").InnerTextAsync()).IsEqualTo("🍽️");
+    }
+
+    [Test]
+    public async Task Categories_can_be_added_renamed_and_archived()
+    {
+        await using var ctx = await pw.NewAuthenticatedContextAsync();
+        var householdId = await pw.CreateHouseholdAsync(ctx, $"Cat HH {Guid.NewGuid().ToString("N")[..8]}");
+        var page = await ctx.NewPageAsync();
+
+        await page.GotoAsync($"{pw.AppUrl}/h/{householdId}/expenses/categories");
+        await page.FillAsync("form[action*='handler=Create'] input[name='name']", "Subscriptions");
+        await page.RunAndWaitForNavigationAsync(() => page.ClickAsync("button:has-text('Add')"));
+        await Assert.That(await page.Locator(".category-list input[value='Subscriptions']").CountAsync()).IsEqualTo(1);
+
+        var groceries = page.Locator(".category-row:has(input[placeholder='Groceries'])");
+        await groceries.Locator("input[name='name']").FillAsync("Farmers market");
+        await page.RunAndWaitForNavigationAsync(() => groceries.Locator("button:has-text('Save')").ClickAsync());
+        await Assert.That(await page.Locator(".category-list input[value='Farmers market']").CountAsync()).IsEqualTo(1);
+
+        var pets = page.Locator(".category-row:has(input[placeholder='Pets'])");
+        await page.RunAndWaitForNavigationAsync(() => pets.Locator("button:has-text('Archive')").ClickAsync());
+        await Assert.That(await page.Locator("details summary").InnerTextAsync()).Contains("Archived (1)");
+
+        await page.GotoAsync($"{pw.AppUrl}/h/{householdId}/expenses/record");
+        var picker = page.Locator("select[name='CategoryId']");
+        await Assert.That(await picker.Locator("option:has-text('Farmers market')").CountAsync()).IsEqualTo(1);
+        await Assert.That(await picker.Locator("option:has-text('Subscriptions')").CountAsync()).IsEqualTo(1);
+        await Assert.That(await picker.Locator("option:has-text('Pets')").CountAsync()).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task Bulk_categorize_labels_every_expense_with_the_same_description()
+    {
+        await using var ctx = await pw.NewAuthenticatedContextAsync();
+        var householdId = await pw.CreateHouseholdAsync(ctx, $"Cat HH {Guid.NewGuid().ToString("N")[..8]}");
+        var page = await ctx.NewTrackedPageAsync();
+        var groupId = await page.CreateGroupAsync(pw.AppUrl, householdId, "Home");
+        // Same description once case and punctuation are ignored; spelled so each row has its own locator.
+        await page.RecordEqualSplitAsync(pw.AppUrl, householdId, groupId, "IFOOD", "35");
+        await page.RecordEqualSplitAsync(pw.AppUrl, householdId, groupId, "iFood!", "40");
+
+        await page.GotoAsync($"{pw.AppUrl}/h/{householdId}/expenses");
+        await page.RunAndWaitForNavigationAsync(() => page.ClickAsync(".uncategorized-hint:has-text('2 expenses without a category')"));
+
+        var row = page.Locator(".uncategorized-row:has-text('×2')").First;
+        await PickAsync(row, "Restaurants");
+        await row.WaitForAsync(new() { State = WaitForSelectorState.Detached });
+        await Assert.That(await page.Locator("#uncategorized-count").InnerTextAsync()).Contains("0 without a category");
+
+        await page.GotoAsync($"{pw.AppUrl}/h/{householdId}/expenses/groups/{groupId}");
+        await Assert.That(await page.Locator(".expense-row-icon:has-text('🍽️')").CountAsync()).IsEqualTo(2);
+    }
+}

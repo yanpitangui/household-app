@@ -11,13 +11,26 @@ public interface IExpenseCommands
     Task<Guid> RecordExpenseAsync(
         Guid householdId, Guid expenseGroupId, string description, DateTimeOffset date,
         IReadOnlyList<FundingSourceDto> fundingSources, IReadOnlyList<AllocationDto> allocations,
-        CancellationToken ct = default);
+        Guid? categoryId = null, CancellationToken ct = default);
 
     Task VoidExpenseAsync(Guid householdId, Guid expenseId, string? reason, CancellationToken ct = default);
 
     Task<Guid> EditExpenseAsync(
         Guid householdId, Guid expenseId, string description, DateTimeOffset date,
         IReadOnlyList<FundingSourceDto> fundingSources, IReadOnlyList<AllocationDto> allocations,
+        Guid? categoryId = null, CancellationToken ct = default);
+
+    /// <summary>
+    /// Sets the category of each expense (null: uncategorized) without touching money; expenses already in it are
+    /// left alone. Returns how many changed. <paramref name="batchId"/> groups a bulk change so it can be undone.
+    /// </summary>
+    Task<int> CategorizeAsync(
+        Guid householdId, IReadOnlyList<Guid> expenseIds, Guid? categoryId, Guid? batchId = null,
+        CancellationToken ct = default);
+
+    /// <summary>Like <see cref="CategorizeAsync"/> with a category per expense, saved together.</summary>
+    Task<int> CategorizeManyAsync(
+        Guid householdId, IReadOnlyDictionary<Guid, Guid?> categoryByExpense, Guid? batchId = null,
         CancellationToken ct = default);
 
     Task<Guid> RecordGroupSettlementAsync(

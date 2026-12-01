@@ -61,6 +61,10 @@
     }
 </div>
 
+@if (!e.IsVoided)
+{
+    @await Html.PartialAsync("~/Pages/Expenses/_CategoryField.cshtml", new CategoryFieldViewModel(Model.HouseholdId, e.Id, e.Category, "sheet"))
+}
 @if (e.RecordedAt is { } recordedAt)
 {
     <div class="expense-breakdown-recorded">@L["Expenses.Breakdown.RecordedAt", Tz.ToLocal(recordedAt).ToString("g", CultureInfo.CurrentCulture)]</div>

@@ -1,0 +1,44 @@
+@page "/h/{householdId:guid}/Expenses/Import/Categories"
+@model HouseholdApp.Web.Pages.Expenses.ImportCategoriesModel
+@{
+    ViewData["Title"] = L["Expenses.CategoryFill.Heading"];
+}
+
+<div class="page-heading">
+    <span>@L["Expenses.CategoryFill.Heading"]</span>
+    <a asp-page="Import" asp-route-householdId="@Model.HouseholdId" style="font-family:var(--font-body); font-size:13px; color:var(--text-muted); text-decoration:none; font-weight:500">← @L["Action.Back"]</a>
+</div>
+
+@if (Model.Batch is { } batch)
+{
+    <div class="app-card mb-3">
+        <form method="post" asp-page-handler="Undo" asp-route-householdId="@Model.HouseholdId" class="d-flex align-items-center gap-2" style="margin:0">
+            <input type="hidden" name="batchId" value="@batch" />
+            <span style="flex:1">@L["Expenses.CategoryFill.UndoHint"]</span>
+            <button type="submit" class="btn btn-sm btn-outline-secondary" data-confirm="@L["Expenses.CategoryFill.UndoConfirm"]">@L["Expenses.CategoryFill.Undo"]</button>
+        </form>
+    </div>
+}
+
+<div class="app-card mb-4">
+    <p class="list-row-meta" style="margin-top:0">@L["Expenses.CategoryFill.Intro"]</p>
+    <form method="post" enctype="multipart/form-data" hx-boost="false"
+          hx-post="@Url.Page("ImportCategories", "Preview", new { householdId = Model.HouseholdId })"
+          hx-trigger="change" hx-target="#fill-preview-host" hx-swap="innerHTML"
+          hx-encoding="multipart/form-data"
+          onsubmit="this.querySelectorAll('button[formaction]').forEach(b => b.disabled = true)">
+        <label class="form-label" for="fill-group">@L["Expenses.CategoryFill.Group"]</label>
+        <select id="fill-group" name="GroupId" class="form-select mb-3" required>
+            <option value="">@L["Expenses.SelectGroup"]</option>
+            @foreach (var g in Model.Groups)
+            {
+                <option value="@g.Id" selected="@(g.Id == Model.GroupId)">@g.Icon @g.Name</option>
+            }
+        </select>
+        <label class="form-label" for="fill-upload">@L["Expenses.ImportFile"]</label>
+        <input id="fill-upload" type="file" name="Upload" accept=".csv,text/csv" class="form-control mb-3" />
+        <div id="fill-preview-host" aria-live="polite">
+            <partial name="_ImportCategoriesPreview" model="Model" />
+        </div>
+    </form>
+</div>

@@ -91,8 +91,9 @@ public static class SplitwiseCsvParser
                 continue;
             }
 
-            var kind = f[2].Trim() == PaymentCategory ? SplitwiseRowKind.Payment : SplitwiseRowKind.Expense;
-            rows.Add(new SplitwiseRow(record.Line, date, description, kind, cost, nets));
+            var category = f[2].Trim();
+            var kind = category == PaymentCategory ? SplitwiseRowKind.Payment : SplitwiseRowKind.Expense;
+            rows.Add(new SplitwiseRow(record.Line, date, description, kind, cost, nets, category));
         }
 
         if (reported is null) errors.Add(new ImportError(ImportErrorCode.MissingTotal));

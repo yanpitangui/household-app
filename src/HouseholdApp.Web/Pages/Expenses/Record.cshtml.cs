@@ -21,6 +21,7 @@ public class RecordExpenseModel(
     IInstallmentPlanCommands planCommands,
     IRecurringExpenseCommands recurringCommands,
     IHouseholdQueries householdQueries,
+    IExpenseCategories expenseCategories,
     IHouseholdClock householdClock,
     TimeProvider timeProvider) : HouseholdPageModel(currentUser, guard)
 {
@@ -41,6 +42,11 @@ public class RecordExpenseModel(
 
     [BindProperty]
     public Guid GroupId { get; set; }
+
+    [BindProperty]
+    public Guid? CategoryId { get; set; }
+
+    public IReadOnlyList<ExpenseCategoryDto> Categories { get; private set; } = [];
 
     [BindProperty]
     public Guid PayerId { get; set; }
@@ -121,6 +127,7 @@ public class RecordExpenseModel(
             Date = DateOnly.FromDateTime(existing.Date.Date);
             Amount = existing.TotalCents / 100m;
             GroupId = existing.ExpenseGroupId;
+            CategoryId = existing.CategoryId;
             PayerId = existing.FundingSources.Count > 0 ? existing.FundingSources[0].UserId : CurrentUserId;
         }
 
@@ -129,6 +136,7 @@ public class RecordExpenseModel(
             if (await LoadEditablePlanAsync() is { } ended) return ended;
             Description = EditingPlan!.Summary.Description;
             GroupId = EditingPlan.ExpenseGroupId;
+            CategoryId = EditingPlan.CategoryId;
             PayerId = EditingPlan.PayerId;
         }
 
@@ -139,6 +147,7 @@ public class RecordExpenseModel(
             Description = recurring.Description;
             Amount = recurring.TotalCents / 100m;
             GroupId = recurring.ExpenseGroupId;
+            CategoryId = recurring.CategoryId;
             PayerId = recurring.PayerId;
             RecurringFrequency = recurring.Schedule.Frequency;
             RecurringFirstDate = recurring.Schedule.FirstDate;
@@ -218,7 +227,8 @@ public class RecordExpenseModel(
             var schedule = new RecurrenceSchedule(RecurringFrequency, RecurringFirstDate ?? recurring.Schedule.FirstDate, RecurringTime);
             try
             {
-                await recurringCommands.UpdateAsync(HouseholdId, editRecurringId, Description, schedule, funding, allocations);
+                await recurringCommands.UpdateAsync(
+                    HouseholdId, editRecurringId, Description, schedule, funding, allocations, CategoryId);
             }
             catch (InvalidOperationException ex)
             {
@@ -245,7 +255,7 @@ public class RecordExpenseModel(
             try
             {
                 var recurringId = await recurringCommands.CreateAsync(
-                    HouseholdId, GroupId, Description, schedule, funding, allocations, RecurringCatchUp);
+                    HouseholdId, GroupId, Description, schedule, funding, allocations, RecurringCatchUp, CategoryId);
                 TempData["Success"] = Loc["Flash.RecurringCreated"].Value;
                 return RedirectToPage("RecurringDetail", new { householdId = HouseholdId, recurringId });
             }
@@ -265,7 +275,7 @@ public class RecordExpenseModel(
         {
             try
             {
-                await planCommands.UpdateAsync(HouseholdId, editPlanId, Description, PayerId, allocations);
+                await planCommands.UpdateAsync(HouseholdId, editPlanId, Description, PayerId, allocations, CategoryId);
             }
             catch (InvalidOperationException ex)
             {
@@ -302,7 +312,7 @@ public class RecordExpenseModel(
             {
                 var planId = await planCommands.CreateAsync(
                     HouseholdId, GroupId, Description, PayerId, totalCents, downCents, InstallmentCount,
-                    Date, FirstInstallmentDate ?? Date, planAllocations);
+                    Date, FirstInstallmentDate ?? Date, planAllocations, CategoryId);
                 TempData["Success"] = Loc["Flash.PlanCreated"].Value;
                 return RedirectToPage("Plan", new { householdId = HouseholdId, planId });
             }
@@ -324,7 +334,8 @@ public class RecordExpenseModel(
 
             try
             {
-                await expenseCommands.EditExpenseAsync(HouseholdId, ExpenseId.Value, Description, date, funding, allocations);
+                await expenseCommands.EditExpenseAsync(
+                    HouseholdId, ExpenseId.Value, Description, date, funding, allocations, CategoryId);
             }
             catch (DomainRuleException ex)
             {
@@ -341,7 +352,7 @@ public class RecordExpenseModel(
 
         try
         {
-            await expenseCommands.RecordExpenseAsync(HouseholdId, GroupId, Description, date, funding, allocations);
+            await expenseCommands.RecordExpenseAsync(HouseholdId, GroupId, Description, date, funding, allocations, CategoryId);
         }
         catch (DomainRuleException ex)
         {
@@ -438,5 +449,19 @@ public class RecordExpenseModel(
         await Task.WhenAll(groupsTask, membersTask);
         Groups = groupsTask.Result;
         Members = membersTask.Result;
+        // An archived category stays offered only on the expense or template that already has it.
+        Categories = (await expenseCategories.ListAsync(HouseholdId, includeArchived: true))
+            .Where(c => !c.IsArchived || c.Id == CategoryId)
+            .OrderBy(c => Loc.CategoryName(c), StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
     }
+
+    /// <summary>The category last used for this description, for the form to preselect while the picker is untouched.</summary>
+    public async Task<IActionResult> OnGetSuggestCategoryAsync(string? description) =>
+        new JsonResult(new
+        {
+            categoryId = string.IsNullOrWhiteSpace(description)
+                ? null
+                : await expenseQueries.SuggestCategoryAsync(HouseholdId, description)
+        });
 }

@@ -24,6 +24,7 @@ public sealed class RecurringExpense : AggregateRoot
     public RecurrenceSchedule Schedule { get; private set; } = default!;
     public DateTimeOffset NextOccurrenceAt { get; private set; }
     public RecurringExpenseStatus Status { get; private set; }
+    public Guid? CategoryId { get; private set; }
 
     private RecurringExpense() { }
 
@@ -31,7 +32,7 @@ public sealed class RecurringExpense : AggregateRoot
         Guid householdId, Guid expenseGroupId, string description,
         IReadOnlyList<FundingSource> fundingSources, IReadOnlyList<Allocation> allocations,
         RecurrenceSchedule schedule, TimeZoneInfo zone, bool catchUp, DateTimeOffset now, Guid performedByUserId,
-        Guid? id = null)
+        Guid? id = null, Guid? categoryId = null)
     {
         Validate(fundingSources, allocations);
 
@@ -43,7 +44,7 @@ public sealed class RecurringExpense : AggregateRoot
         var next = startsInThePast && !catchUp ? zoned.NextAfter(now) : zoned.At(0);
         var created = new RecurringExpenseCreated(
             Guid.CreateVersion7(), now, id ?? Guid.CreateVersion7(), householdId, expenseGroupId, description,
-            fundingSources, allocations, schedule, next, performedByUserId, LocalTime: true);
+            fundingSources, allocations, schedule, next, performedByUserId, LocalTime: true, CategoryId: categoryId);
 
         var template = Create(created);
         template.Raise(created);
@@ -66,7 +67,7 @@ public sealed class RecurringExpense : AggregateRoot
             HouseholdId, ExpenseGroupId, Description, new DateTimeOffset(date, TimeOnly.MinValue, TimeSpan.Zero),
             FundingSources, Allocations, now, performedByUserId: FundingSources[0].UserId,
             id: RecurrenceSchedule.OccurrenceId(Id, date), recurringExpenseId: Id,
-            coveredByPlanEvent: coveredByCreatedEvent);
+            coveredByPlanEvent: coveredByCreatedEvent, categoryId: CategoryId);
 
     public void MarkOccurred(DateOnly date, DateTimeOffset now, TimeZoneInfo zone, bool skipped = false)
     {
@@ -79,7 +80,8 @@ public sealed class RecurringExpense : AggregateRoot
 
     public void Update(
         string description, IReadOnlyList<FundingSource> fundingSources, IReadOnlyList<Allocation> allocations,
-        RecurrenceSchedule schedule, TimeZoneInfo zone, DateTimeOffset now, Guid performedByUserId)
+        RecurrenceSchedule schedule, TimeZoneInfo zone, DateTimeOffset now, Guid performedByUserId,
+        Guid? categoryId)
     {
         EnsureNotEnded();
         Validate(fundingSources, allocations);
@@ -90,7 +92,7 @@ public sealed class RecurringExpense : AggregateRoot
         var next = unchanged ? NextOccurrenceAt : schedule.In(zone).NextAfter(now);
         var updated = new RecurringExpenseUpdated(
             Guid.CreateVersion7(), now, Id, HouseholdId, ExpenseGroupId, description, fundingSources, allocations,
-            schedule, next, FundingSources.Sum(f => f.Cents), performedByUserId, LocalTime: true);
+            schedule, next, FundingSources.Sum(f => f.Cents), performedByUserId, LocalTime: true, CategoryId: categoryId);
         Apply(updated);
         Raise(updated);
     }
@@ -114,7 +116,7 @@ public sealed class RecurringExpense : AggregateRoot
                 End(now, performedByUserId);
                 return true;
             case MemberRemoval.Redistributed r:
-                Update(Description, FundingSources, r.Allocations, Schedule, zone, now, performedByUserId);
+                Update(Description, FundingSources, r.Allocations, Schedule, zone, now, performedByUserId, CategoryId);
                 return true;
             default:
                 return false;
@@ -156,7 +158,8 @@ public sealed class RecurringExpense : AggregateRoot
         Allocations = e.Allocations,
         Schedule = e.Schedule,
         NextOccurrenceAt = e.NextOccurrenceAt,
-        Status = RecurringExpenseStatus.Active
+        Status = RecurringExpenseStatus.Active,
+        CategoryId = e.CategoryId
     };
 
     public void Apply(RecurringExpenseUpdated e)
@@ -166,6 +169,7 @@ public sealed class RecurringExpense : AggregateRoot
         Allocations = e.Allocations;
         Schedule = e.Schedule;
         NextOccurrenceAt = e.NextOccurrenceAt;
+        CategoryId = e.CategoryId;
     }
 
     public void Apply(RecurringExpenseScheduleLocalized e) => Schedule = e.Schedule;

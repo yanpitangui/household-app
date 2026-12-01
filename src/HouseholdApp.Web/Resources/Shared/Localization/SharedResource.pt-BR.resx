@@ -794,4 +794,184 @@
   <data name="Confirm.RevokeAccessToken" xml:space="preserve"><value>Revogar {0}? Os apps que o usam vão parar de funcionar.</value></data>
   <data name="Flash.AccessTokenRevoked" xml:space="preserve"><value>Token de acesso revogado.</value></data>
   <data name="Integrations.Error.TooLarge" xml:space="preserve"><value>A requisição é grande demais.</value></data>
+  <data name="Errors.Category.Archived" xml:space="preserve">
+    <value>Esta categoria está arquivada.</value>
+  </data>
+  <data name="Errors.CategoryFill.BadFile" xml:space="preserve">
+    <value>Não foi possível ler o arquivo. Gere a prévia de novo.</value>
+  </data>
+  <data name="Errors.Category.Icon" xml:space="preserve">
+    <value>O ícone deve ser um único emoji.</value>
+  </data>
+  <data name="Errors.Category.NameRequired" xml:space="preserve">
+    <value>A categoria precisa de um nome.</value>
+  </data>
+  <data name="Errors.Category.NameTaken" xml:space="preserve">
+    <value>Já existe uma categoria com esse nome.</value>
+  </data>
+  <data name="Errors.Category.NameTooLong" xml:space="preserve">
+    <value>O nome da categoria pode ter no máximo {0} caracteres.</value>
+  </data>
+  <data name="Errors.Category.NotFound" xml:space="preserve">
+    <value>Categoria não encontrada.</value>
+  </data>
+  <data name="Errors.Expense.Voided" xml:space="preserve">
+    <value>Uma despesa anulada não pode ser alterada.</value>
+  </data>
+  <data name="Expenses.Categories" xml:space="preserve">
+    <value>Categorias</value>
+  </data>
+  <data name="Expenses.Categorize" xml:space="preserve">
+    <value>Categorizar despesas</value>
+  </data>
+  <data name="Expenses.Categorize.AllGroups" xml:space="preserve">
+    <value>Todos os grupos</value>
+  </data>
+  <data name="Expenses.Categorize.Done" xml:space="preserve">
+    <value>Todas as despesas têm categoria. 🎉</value>
+  </data>
+  <data name="Expenses.Categorize.FilterGroup" xml:space="preserve">
+    <value>Filtrar por grupo</value>
+  </data>
+  <data name="Expenses.Categorize.Hint" xml:space="preserve">
+    <value>Escolha uma categoria para aplicá-la a todas as despesas da linha.</value>
+  </data>
+  <data name="Expenses.Categorize.Hint.Count" xml:space="preserve">
+    <value>🏷️ {0} despesas sem categoria — categorizar</value>
+  </data>
+  <data name="Expenses.Categorize.OneByOne" xml:space="preserve">
+    <value>Escolher uma a uma</value>
+  </data>
+  <data name="Expenses.Categorize.Remaining" xml:space="preserve">
+    <value>{0} sem categoria</value>
+  </data>
+  <data name="Expenses.Category" xml:space="preserve">
+    <value>Categoria</value>
+  </data>
+  <data name="Expenses.Category.Add" xml:space="preserve">
+    <value>Adicionar</value>
+  </data>
+  <data name="Expenses.Category.Archive" xml:space="preserve">
+    <value>Arquivar</value>
+  </data>
+  <data name="Expenses.Category.Archived" xml:space="preserve">
+    <value>Arquivadas ({0})</value>
+  </data>
+  <data name="Expenses.Category.ArchiveHint" xml:space="preserve">
+    <value>Some das opções; despesas antigas continuam com ela.</value>
+  </data>
+  <data name="Expenses.Category.Change" xml:space="preserve">
+    <value>Alterar</value>
+  </data>
+  <data name="Expenses.CategoryFill.Apply" xml:space="preserve">
+    <value>Preencher {0} categorias</value>
+  </data>
+  <data name="Expenses.CategoryFill.Counts" xml:space="preserve">
+    <value>{0} encontradas · {1} não encontradas · {2} já categorizadas · {3} anuladas</value>
+  </data>
+  <data name="Expenses.CategoryFill.Create" xml:space="preserve">
+    <value>Criar “{0}”</value>
+  </data>
+  <data name="Expenses.CategoryFill.Group" xml:space="preserve">
+    <value>Grupo em que o CSV foi importado</value>
+  </data>
+  <data name="Expenses.CategoryFill.Heading" xml:space="preserve">
+    <value>Preencher categorias do Splitwise</value>
+  </data>
+  <data name="Expenses.CategoryFill.Intro" xml:space="preserve">
+    <value>Envie o mesmo CSV do Splitwise que você importou. Nada é importado de novo: só despesas sem categoria recebem uma, e valores e saldos nunca mudam.</value>
+  </data>
+  <data name="Expenses.CategoryFill.Link" xml:space="preserve">
+    <value>Já importou? Preencha as categorias com o mesmo CSV</value>
+  </data>
+  <data name="Expenses.CategoryFill.Splitwise" xml:space="preserve">
+    <value>Categoria no Splitwise</value>
+  </data>
+  <data name="Expenses.CategoryFill.Undo" xml:space="preserve">
+    <value>Desfazer</value>
+  </data>
+  <data name="Expenses.CategoryFill.UndoConfirm" xml:space="preserve">
+    <value>Limpar as categorias que este preenchimento definiu? Categorias alteradas depois são mantidas.</value>
+  </data>
+  <data name="Expenses.CategoryFill.UndoHint" xml:space="preserve">
+    <value>Categorias preenchidas. Não era o esperado?</value>
+  </data>
+  <data name="Expenses.CategoryFill.UnmatchedList" xml:space="preserve">
+    <value>{0} linhas não encontradas</value>
+  </data>
+  <data name="Expenses.CategoryFill.UnmatchedRow" xml:space="preserve">
+    <value>Linha {0}: {1} · {2} · {3}</value>
+  </data>
+  <data name="Expenses.Category.Name" xml:space="preserve">
+    <value>Nome da categoria</value>
+  </data>
+  <data name="Expenses.Category.NewPlaceholder" xml:space="preserve">
+    <value>Nova categoria</value>
+  </data>
+  <data name="Expenses.Category.None" xml:space="preserve">
+    <value>Sem categoria</value>
+  </data>
+  <data name="Expenses.Category.Restore" xml:space="preserve">
+    <value>Restaurar</value>
+  </data>
+  <data name="Flash.CategoryArchived" xml:space="preserve">
+    <value>Categoria arquivada.</value>
+  </data>
+  <data name="Flash.CategoryCreated" xml:space="preserve">
+    <value>Categoria criada.</value>
+  </data>
+  <data name="Flash.CategoryFillDone" xml:space="preserve">
+    <value>{0} despesas categorizadas.</value>
+  </data>
+  <data name="Flash.CategoryFillUndone" xml:space="preserve">
+    <value>Preenchimento desfeito: {0} despesas voltaram a ficar sem categoria.</value>
+  </data>
+  <data name="Flash.CategoryRestored" xml:space="preserve">
+    <value>Categoria restaurada.</value>
+  </data>
+  <data name="Flash.CategoryUpdated" xml:space="preserve">
+    <value>Categoria salva.</value>
+  </data>
+  <data name="ExpenseCategory.Default.groceries" xml:space="preserve">
+    <value>Mercado</value>
+  </data>
+  <data name="ExpenseCategory.Default.restaurants" xml:space="preserve">
+    <value>Restaurantes</value>
+  </data>
+  <data name="ExpenseCategory.Default.transport" xml:space="preserve">
+    <value>Transporte</value>
+  </data>
+  <data name="ExpenseCategory.Default.bills" xml:space="preserve">
+    <value>Contas</value>
+  </data>
+  <data name="ExpenseCategory.Default.housing" xml:space="preserve">
+    <value>Casa</value>
+  </data>
+  <data name="ExpenseCategory.Default.health" xml:space="preserve">
+    <value>Saúde</value>
+  </data>
+  <data name="ExpenseCategory.Default.leisure" xml:space="preserve">
+    <value>Lazer</value>
+  </data>
+  <data name="ExpenseCategory.Default.shopping" xml:space="preserve">
+    <value>Compras</value>
+  </data>
+  <data name="ExpenseCategory.Default.travel" xml:space="preserve">
+    <value>Viagem</value>
+  </data>
+  <data name="ExpenseCategory.Default.pets" xml:space="preserve">
+    <value>Pets</value>
+  </data>
+  <data name="ExpenseCategory.Default.education" xml:space="preserve">
+    <value>Educação</value>
+  </data>
+  <data name="ExpenseCategory.Default.gifts" xml:space="preserve">
+    <value>Presentes</value>
+  </data>
+  <data name="ExpenseCategory.Default.personal_care" xml:space="preserve">
+    <value>Cuidados pessoais</value>
+  </data>
+  <data name="Expenses.Category.Choose" xml:space="preserve">
+    <value>Escolha uma categoria…</value>
+  </data>
 </root>

@@ -1,0 +1,4 @@
+@model HouseholdApp.Web.Pages.Expenses.CategoryFieldViewModel
+@* The field back in its read state, plus the row icon updated out of band. *@
+<partial name="~/Pages/Expenses/_CategoryField.cshtml" model="Model" />
+<div class="list-row-icon expense-row-icon" id="exp-icon-@Model.ExpenseId.ToString("N")" hx-swap-oob="true">@(Model.Category?.Icon ?? "💳")</div>

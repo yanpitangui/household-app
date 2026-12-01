@@ -1,0 +1,61 @@
+@page "/h/{householdId:guid}/Expenses/Categories"
+@model HouseholdApp.Web.Pages.Expenses.ExpenseCategoriesModel
+@using HouseholdApp.Web.Shared.Localization
+@{
+    ViewData["Title"] = L["Expenses.Categories"];
+}
+
+<div class="page-heading">
+    <span>@L["Expenses.Categories"]</span>
+    <a asp-page="Index" asp-route-householdId="@Model.HouseholdId" style="font-family:var(--font-body); font-size:13px; color:var(--text-muted); text-decoration:none; font-weight:500">← @L["Action.Back"]</a>
+</div>
+
+<div class="app-card mb-3">
+    <form method="post" asp-page-handler="Create" asp-route-householdId="@Model.HouseholdId" class="category-row">
+        <input name="icon" class="form-control category-icon-input" required autocomplete="off" value="🏷️"
+               pattern="\p{RGI_Emoji}" title="@L["Expenses.GroupIcon.Invalid"]" aria-label="@L["Expenses.GroupIcon"]" />
+        <input name="name" class="form-control" required maxlength="40" placeholder="@L["Expenses.Category.NewPlaceholder"]" aria-label="@L["Expenses.Category.Name"]" />
+        <button type="submit" class="btn btn-primary btn-sm">@L["Expenses.Category.Add"]</button>
+    </form>
+</div>
+
+<div class="app-card mb-3">
+    <ul class="category-list">
+        @foreach (var c in Model.Active)
+        {
+            <li class="category-row">
+                <form method="post" asp-page-handler="Update" asp-route-householdId="@Model.HouseholdId">
+                    <input type="hidden" name="categoryId" value="@c.Id" />
+                    <input name="icon" class="form-control form-control-sm category-icon-input" value="@c.Icon" required autocomplete="off"
+                           pattern="\p{RGI_Emoji}" title="@L["Expenses.GroupIcon.Invalid"]" aria-label="@L["Expenses.GroupIcon"]" />
+                    <input name="name" class="form-control form-control-sm" value="@c.Name" maxlength="40"
+                           placeholder="@L.CategoryName(c)" required="@(c.Key is null)" aria-label="@L["Expenses.Category.Name"]" />
+                    <button type="submit" class="btn btn-sm btn-outline-secondary">@L["Action.Save"]</button>
+                </form>
+                <form method="post" asp-page-handler="Archive" asp-route-householdId="@Model.HouseholdId">
+                    <input type="hidden" name="categoryId" value="@c.Id" />
+                    <button type="submit" class="btn btn-sm btn-outline-danger" title="@L["Expenses.Category.ArchiveHint"]">@L["Expenses.Category.Archive"]</button>
+                </form>
+            </li>
+        }
+    </ul>
+</div>
+
+@if (Model.Archived.Count > 0)
+{
+    <details class="app-card mb-3">
+        <summary>@L["Expenses.Category.Archived", Model.Archived.Count]</summary>
+        <ul class="category-list">
+            @foreach (var c in Model.Archived)
+            {
+                <li class="category-row">
+                    <span style="flex:1">@c.Icon @L.CategoryName(c)</span>
+                    <form method="post" asp-page-handler="Restore" asp-route-householdId="@Model.HouseholdId">
+                        <input type="hidden" name="categoryId" value="@c.Id" />
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">@L["Expenses.Category.Restore"]</button>
+                    </form>
+                </li>
+            }
+        </ul>
+    </details>
+}

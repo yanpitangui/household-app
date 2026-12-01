@@ -238,7 +238,7 @@ public sealed class InstallmentPlanCommandServiceTests(PostgresFixture db)
         var planId = await CreatePlanAsync(firstDate: new DateOnly(2026, 10, 10)); // #1, #2 created
         await using (var session = Store.LightweightSession())
             await BuildSut(session).UpdateAsync(_householdId, planId, "Car repair (shop)", _leo,
-                [new AllocationDto(_leo, 90000)]);
+                [new AllocationDto(_leo, 90000)], categoryId: null);
 
         await SweepAsync(new DateOnly(2026, 12, 10));
 
@@ -417,7 +417,7 @@ public sealed class InstallmentPlanCommandServiceTests(PostgresFixture db)
         });
         await using (updateSession)
             await BuildSut(updateSession).UpdateAsync(_householdId, planId, "Car repair (shop)", _leo,
-                [new AllocationDto(_leo, 150000)]);
+                [new AllocationDto(_leo, 150000)], categoryId: null);
 
         await cancel!.WaitAsync(TimeSpan.FromSeconds(30));
 

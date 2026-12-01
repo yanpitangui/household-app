@@ -24,7 +24,19 @@ public sealed record ExpenseRecorded(
     Guid? CorrectedFromExpenseId = null,
     InstallmentLink? Installment = null,
     // True for Expenses a plan or recurring event already describes (catch-up, early payoff); the feed and pushes come from it.
-    bool CoveredByPlanEvent = false) : IDomainEvent;
+    bool CoveredByPlanEvent = false,
+    Guid? CategoryId = null) : IDomainEvent;
+
+// Changes only the label: the ledger, the feed and pushes ignore it. BatchId groups the events of one bulk change
+// (bulk categorize, Splitwise fill) so a fill can be undone as a unit.
+public sealed record ExpenseCategorized(
+    Guid EventId,
+    DateTimeOffset OccurredAt,
+    Guid ExpenseId,
+    Guid HouseholdId,
+    Guid? CategoryId,
+    Guid PerformedByUserId,
+    Guid? BatchId = null) : IDomainEvent;
 
 public sealed record ExpenseVoided(
     Guid EventId,

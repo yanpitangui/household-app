@@ -83,7 +83,7 @@ public sealed class IntegrationIntakeService(
                 new DateTimeOffset(today, TimeOnly.MinValue, TimeSpan.Zero),
                 [new FundingSourceDto(payer, cents)],
                 EqualSplit.Allocate(cents, members.Select(m => m.Id).ToList(), payer),
-                ct);
+                ct: ct);
         }
 
         var result = new ExpenseResult(expenseId, parse.AmountCents, parse.Description, parse.Group, parse.Payer,

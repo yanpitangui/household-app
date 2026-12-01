@@ -1,6 +1,7 @@
 using HouseholdApp.Application.Modules.Expenses.Application.Ports;
 using HouseholdApp.Application.Shared.Authorization;
 using HouseholdApp.Application.Shared.Identity;
+using HouseholdApp.Web.Shared.Localization;
 using HouseholdApp.Web.Shared.Web;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,7 +12,8 @@ public class ActivityModel(
     IHouseholdGuard guard,
     IActivityFeedQueries activityFeedQueries,
     IExpenseQueries expenseQueries,
-    IExpenseCommands expenseCommands) : HouseholdPageModel(currentUser, guard)
+    IExpenseCommands expenseCommands,
+    IExpenseCategories expenseCategories) : HouseholdPageModel(currentUser, guard)
 {
     private const int PageSize = 20;
 
@@ -38,6 +40,42 @@ public class ActivityModel(
         var sheet = await expenseQueries.GetExpenseSheetAsync(HouseholdId, expenseId);
         return Partial("_ExpenseSheet", new ExpenseSheetViewModel(HouseholdId, sheet, ReturnPath()));
     }
+
+    // Any member may relabel an expense: a category never changes what anyone owes.
+    public async Task<IActionResult> OnGetCategoryPickerAsync(Guid expenseId, string context)
+    {
+        var detail = await expenseQueries.GetExpenseAsync(expenseId);
+        if (detail is null || detail.HouseholdId != HouseholdId || detail.IsVoided) return NotFound();
+        var all = await expenseCategories.ListAsync(HouseholdId, includeArchived: true);
+        var choices = all.Where(c => !c.IsArchived || c.Id == detail.CategoryId)
+            .OrderBy(c => Loc.CategoryName(c), StringComparer.CurrentCultureIgnoreCase).ToList();
+        return Partial("_CategoryField", new CategoryFieldViewModel(
+            HouseholdId, expenseId, all.FirstOrDefault(c => c.Id == detail.CategoryId), SafeContext(context), choices));
+    }
+
+    public async Task<IActionResult> OnPostCategorizeAsync(Guid expenseId, Guid? categoryId, string context)
+    {
+        string? error = null;
+        try
+        {
+            await expenseCommands.CategorizeAsync(HouseholdId, [expenseId], categoryId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            error = Loc.Explain(ex);
+        }
+        // Read back so a failed change shows the category the expense still has.
+        var current = (await expenseQueries.GetExpenseAsync(expenseId))?.CategoryId;
+        var category = current is { } id
+            ? (await expenseCategories.ListAsync(HouseholdId, includeArchived: true)).FirstOrDefault(c => c.Id == id)
+            : null;
+        return Partial("_CategoryFieldSaved",
+            new CategoryFieldViewModel(HouseholdId, expenseId, category, SafeContext(context), Error: error));
+    }
+
+    // Only lowercase letters, so the context can be part of an element id.
+    private static string SafeContext(string? context) =>
+        context is { Length: > 0 and <= 16 } && context.All(char.IsAsciiLetterLower) ? context : "row";
 
     public async Task<IActionResult> OnPostVoidAsync(Guid expenseId, string? returnUrl)
     {

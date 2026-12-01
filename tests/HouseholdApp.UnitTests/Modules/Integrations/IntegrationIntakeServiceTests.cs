@@ -61,7 +61,7 @@ public sealed class IntegrationIntakeServiceTests
             Arg.Is<IReadOnlyList<FundingSourceDto>>(f => f.Single().UserId == Leo && f.Single().Cents == 5001),
             Arg.Is<IReadOnlyList<AllocationDto>>(a =>
                 a.Single(x => x.UserId == Ana).Cents == 2500 && a.Single(x => x.UserId == Leo).Cents == 2501),
-            Arg.Any<CancellationToken>());
+            Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
     }
 
     [Test]

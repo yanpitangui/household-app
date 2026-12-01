@@ -21,6 +21,9 @@ public sealed class ExpenseReadModel
     public Guid? InstallmentPlanId { get; set; }
     public InstallmentLink? Installment { get; set; }
     public Guid? RecurringExpenseId { get; set; }
+    public Guid? CategoryId { get; set; }
+    // Batch of the latest categorization, so undoing a fill clears only what that fill still decides.
+    public Guid? CategoryBatchId { get; set; }
 }
 
 public partial class ExpenseReadModelProjection : SingleStreamProjection<ExpenseReadModel, Guid>
@@ -40,6 +43,13 @@ public partial class ExpenseReadModelProjection : SingleStreamProjection<Expense
         model.Installment = e.Installment;
         model.InstallmentPlanId = e.Installment?.PlanId;
         model.RecurringExpenseId = e.RecurringExpenseId;
+        model.CategoryId = e.CategoryId;
+    }
+
+    public void Apply(ExpenseCategorized e, ExpenseReadModel model)
+    {
+        model.CategoryId = e.CategoryId;
+        model.CategoryBatchId = e.BatchId;
     }
 
     public void Apply(ExpenseVoided e, ExpenseReadModel model)

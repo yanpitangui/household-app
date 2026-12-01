@@ -14,6 +14,7 @@ public sealed class Expense : AggregateRoot
     public bool IsVoided { get; private set; }
     public InstallmentLink? Installment { get; private set; }
     public Guid? RecurringExpenseId { get; private set; }
+    public Guid? CategoryId { get; private set; }
 
     private Expense() { }
 
@@ -30,7 +31,8 @@ public sealed class Expense : AggregateRoot
         Guid? recurringExpenseId = null,
         Guid? correctedFromExpenseId = null,
         InstallmentLink? installment = null,
-        bool coveredByPlanEvent = false)
+        bool coveredByPlanEvent = false,
+        Guid? categoryId = null)
     {
         Validate(fundingSources, allocations);
 
@@ -44,13 +46,14 @@ public sealed class Expense : AggregateRoot
             FundingSources = fundingSources,
             Allocations = allocations,
             Installment = installment,
-            RecurringExpenseId = recurringExpenseId
+            RecurringExpenseId = recurringExpenseId,
+            CategoryId = categoryId
         };
 
         expense.Raise(new ExpenseRecorded(
             Guid.CreateVersion7(), now, expense.Id, householdId, expenseGroupId,
             description, date, fundingSources, allocations, performedByUserId,
-            recurringExpenseId, correctedFromExpenseId, installment, coveredByPlanEvent));
+            recurringExpenseId, correctedFromExpenseId, installment, coveredByPlanEvent, categoryId));
 
         return expense;
     }
@@ -66,6 +69,20 @@ public sealed class Expense : AggregateRoot
             performedByUserId, Description, correctedByExpenseId, ExpenseGroupId, Installment, coveredByPlanEvent));
     }
 
+    /// <summary>
+    /// The event that moves an expense to <paramref name="categoryId"/>, or null when it is already there. Static so
+    /// bulk changes can decide from the read model (current category, voided) without replaying each stream.
+    /// </summary>
+    public static ExpenseCategorized? Categorize(
+        Guid expenseId, Guid householdId, Guid? currentCategoryId, bool isVoided, Guid? categoryId,
+        DateTimeOffset now, Guid performedByUserId, Guid? batchId = null)
+    {
+        if (isVoided) throw new DomainRuleException("Errors.Expense.Voided", "A voided expense can't be changed.");
+        if (currentCategoryId == categoryId) return null;
+        return new ExpenseCategorized(
+            Guid.CreateVersion7(), now, expenseId, householdId, categoryId, performedByUserId, batchId);
+    }
+
     public static Expense Create(ExpenseRecorded e) => new()
     {
         Id = e.ExpenseId,
@@ -76,10 +93,12 @@ public sealed class Expense : AggregateRoot
         FundingSources = e.FundingSources,
         Allocations = e.Allocations,
         Installment = e.Installment,
-        RecurringExpenseId = e.RecurringExpenseId
+        RecurringExpenseId = e.RecurringExpenseId,
+        CategoryId = e.CategoryId
     };
 
     public void Apply(ExpenseVoided e) => IsVoided = true;
+    public void Apply(ExpenseCategorized e) => CategoryId = e.CategoryId;
 
     private static void Validate(IReadOnlyList<FundingSource> funding, IReadOnlyList<Allocation> allocations)
     {

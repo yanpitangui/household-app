@@ -1,0 +1,73 @@
+@page "/h/{householdId:guid}/Expenses/Categorize"
+@model HouseholdApp.Web.Pages.Expenses.CategorizeExpensesModel
+@using System.Globalization
+@{
+    ViewData["Title"] = L["Expenses.Categorize"];
+    var currencySymbol = CultureInfo.CurrentCulture.NumberFormat.CurrencySymbol;
+    string Money(long cents) => $"{currencySymbol} {(cents / 100m).ToString("N2", CultureInfo.CurrentCulture)}";
+    var applyUrl = Url.Page("Categorize", "Apply", new { householdId = Model.HouseholdId });
+}
+
+<div class="page-heading">
+    <span>@L["Expenses.Categorize"]</span>
+    <a asp-page="Index" asp-route-householdId="@Model.HouseholdId" style="font-family:var(--font-body); font-size:13px; color:var(--text-muted); text-decoration:none; font-weight:500">← @L["Action.Back"]</a>
+</div>
+
+<div class="categorize-intro">
+    <strong id="uncategorized-count">@L["Expenses.Categorize.Remaining", Model.Rows.Sum(r => r.Count)]</strong>
+    <div>@L["Expenses.Categorize.Hint"]</div>
+</div>
+
+<form method="get" class="mb-3">
+    <select name="groupId" class="form-select form-select-sm" onchange="this.form.requestSubmit()" aria-label="@L["Expenses.Categorize.FilterGroup"]">
+        <option value="">@L["Expenses.Categorize.AllGroups"]</option>
+        @foreach (var g in Model.Groups)
+        {
+            <option value="@g.Id" selected="@(g.Id == Model.GroupId)">@g.Icon @g.Name</option>
+        }
+    </select>
+</form>
+
+@if (Model.Rows.Count == 0)
+{
+    <div class="app-card"><p class="mb-0">@L["Expenses.Categorize.Done"]</p></div>
+}
+else
+{
+    <div class="app-card">
+        @foreach (var (row, i) in Model.Rows.Select((r, i) => (r, i)))
+        {
+            <div class="uncategorized-row" id="uncat-@i">
+                <div><strong>@row.Description</strong> <span class="uncategorized-meta">×@row.Count · @Money(row.TotalCents)</span></div>
+                <div class="uncategorized-meta">
+                    @(row.FirstDate.Date == row.LastDate.Date
+                        ? row.LastDate.ToString("d MMM yyyy", CultureInfo.CurrentCulture)
+                        : $"{row.FirstDate.ToString("MMM yyyy", CultureInfo.CurrentCulture)} – {row.LastDate.ToString("MMM yyyy", CultureInfo.CurrentCulture)}")
+                </div>
+                <form hx-post="@applyUrl" hx-trigger="change" hx-target="#uncat-@i" hx-swap="delete">
+                    @foreach (var e in row.Expenses)
+                    {
+                        <input type="hidden" name="expenseIds" value="@e.Id" />
+                    }
+                    @await Html.PartialAsync("~/Pages/Expenses/_CategoryPicker.cshtml", new CategoryPickerViewModel(Model.Categories, null, "categoryId", $"uncat-{i}", ShowNone: false))
+                </form>
+                @if (row.Count > 1)
+                {
+                    <details>
+                        <summary class="uncategorized-meta">@L["Expenses.Categorize.OneByOne"]</summary>
+                        @foreach (var e in row.Expenses)
+                        {
+                            <div class="uncategorized-row" id="uncat-@i-@e.Id.ToString("N")">
+                                <div class="uncategorized-meta">@e.GroupIcon @e.Date.ToString("d MMM yyyy", CultureInfo.CurrentCulture) · @Money(e.TotalCents) · @e.Description</div>
+                                <form hx-post="@applyUrl" hx-trigger="change" hx-target="#uncat-@i-@e.Id.ToString("N")" hx-swap="delete">
+                                    <input type="hidden" name="expenseIds" value="@e.Id" />
+                                    @await Html.PartialAsync("~/Pages/Expenses/_CategoryPicker.cshtml", new CategoryPickerViewModel(Model.Categories, null, "categoryId", $"uncat-{i}-{e.Id:N}", ShowNone: false))
+                                </form>
+                            </div>
+                        }
+                    </details>
+                }
+            </div>
+        }
+    </div>
+}

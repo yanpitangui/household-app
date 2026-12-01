@@ -18,7 +18,8 @@ public sealed record RecurringExpenseCreated(
     // True for rows moved from the old table: they keep the template's history out of the feed and pushes.
     bool Imported = false,
     // True when Schedule's date and time are wall-clock in the household's zone (false: entered in UTC).
-    bool LocalTime = false) : IDomainEvent;
+    bool LocalTime = false,
+    Guid? CategoryId = null) : IDomainEvent;
 
 public sealed record RecurringExpenseUpdated(
     Guid EventId,
@@ -33,7 +34,8 @@ public sealed record RecurringExpenseUpdated(
     DateTimeOffset NextOccurrenceAt,
     long PreviousAmountCents,
     Guid PerformedByUserId,
-    bool LocalTime = false) : IDomainEvent;
+    bool LocalTime = false,
+    Guid? CategoryId = null) : IDomainEvent;
 
 // Moved each template entered in UTC to the household's wall clock, keeping its instants; streams replay it.
 public sealed record RecurringExpenseScheduleLocalized(

@@ -24,10 +24,22 @@
     <a asp-page="Activity" asp-route-householdId="@Model.HouseholdId" class="expenses-secondary-link">
         🕒 @L["Expenses.Activity"]
     </a>
-    <a asp-page="Import" asp-route-householdId="@Model.HouseholdId" class="expenses-secondary-link">
-        ⇪ @L["Expenses.ImportLink"]
-    </a>
+    @if (Model.CanManage)
+    {
+        <a asp-page="Categories" asp-route-householdId="@Model.HouseholdId" class="expenses-secondary-link">
+            🏷️ @L["Expenses.Categories"]
+        </a>
+        <a asp-page="Import" asp-route-householdId="@Model.HouseholdId" class="expenses-secondary-link">
+            ⇪ @L["Expenses.ImportLink"]
+        </a>
+    }
 </div>
+@if (Model.UncategorizedCount > 0)
+{
+    <a asp-page="Categorize" asp-route-householdId="@Model.HouseholdId" class="uncategorized-hint">
+        @L["Expenses.Categorize.Hint.Count", Model.UncategorizedCount]
+    </a>
+}
 
 <div class="expenses-month-header">@L["Expenses.GroupsHeading"]</div>
 <div hx-ext="sse"

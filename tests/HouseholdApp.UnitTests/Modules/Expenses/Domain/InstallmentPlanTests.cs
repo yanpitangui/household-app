@@ -77,7 +77,7 @@ public sealed class InstallmentPlanTests
         var plan = NewPlan();
         plan.ClearEvents();
 
-        plan.Update("Car repair (shop)", Leo, [new Allocation(Leo, 90000)], fromNumber: 3, Now, Ana);
+        plan.Update("Car repair (shop)", Leo, [new Allocation(Leo, 90000)], fromNumber: 3, Now, Ana, categoryId: null);
 
         var updated = (InstallmentPlanUpdated)plan.DomainEvents.Single();
         await Assert.That(updated.Segment.FromNumber).IsEqualTo(3);
@@ -92,7 +92,7 @@ public sealed class InstallmentPlanTests
     public async Task Update_rejects_allocations_that_do_not_match_the_remaining_amount()
     {
         var plan = NewPlan();
-        await Assert.That(() => plan.Update("X", Ana, [new Allocation(Ana, 150000)], 3, Now, Ana))
+        await Assert.That(() => plan.Update("X", Ana, [new Allocation(Ana, 150000)], 3, Now, Ana, categoryId: null))
             .Throws<InvalidOperationException>();
     }
 
@@ -144,7 +144,7 @@ public sealed class InstallmentPlanTests
         var plan = EndedPlan(status);
 
         await Assert.That(plan.Status).IsEqualTo(status);
-        await Assert.That(() => plan.Update("X", Ana, [new Allocation(Ana, 90000)], 3, Now, Ana))
+        await Assert.That(() => plan.Update("X", Ana, [new Allocation(Ana, 90000)], 3, Now, Ana, categoryId: null))
             .Throws<InvalidOperationException>().WithMessageContaining("has ended");
         await Assert.That(() => plan.PayEarly(3, 100, "X", Today, Now, Ana))
             .Throws<InvalidOperationException>().WithMessageContaining("has ended");
@@ -156,9 +156,9 @@ public sealed class InstallmentPlanTests
     public async Task Update_and_PayEarly_reject_numbers_outside_the_plan()
     {
         var plan = NewPlan();
-        await Assert.That(() => plan.Update("X", Ana, [new Allocation(Ana, 90000)], 0, Now, Ana))
+        await Assert.That(() => plan.Update("X", Ana, [new Allocation(Ana, 90000)], 0, Now, Ana, categoryId: null))
             .Throws<InvalidOperationException>().WithMessageContaining("start at 1");
-        await Assert.That(() => plan.Update("X", Ana, [new Allocation(Ana, 90000)], 6, Now, Ana))
+        await Assert.That(() => plan.Update("X", Ana, [new Allocation(Ana, 90000)], 6, Now, Ana, categoryId: null))
             .Throws<InvalidOperationException>().WithMessageContaining("no installments left to change");
         await Assert.That(() => plan.PayEarly(0, 100, "X", Today, Now, Ana))
             .Throws<InvalidOperationException>().WithMessageContaining("start at 1");
@@ -171,7 +171,7 @@ public sealed class InstallmentPlanTests
     {
         var plan = NewPlan();
         // Installments 3-5 total 90000 cents; Leo's 1 cent of weight is below a cent per installment.
-        await Assert.That(() => plan.Update("X", Ana, [new Allocation(Ana, 89999), new Allocation(Leo, 1)], 3, Now, Ana))
+        await Assert.That(() => plan.Update("X", Ana, [new Allocation(Ana, 89999), new Allocation(Leo, 1)], 3, Now, Ana, categoryId: null))
             .Throws<InvalidOperationException>().WithMessageContaining("at least one cent per installment");
     }
 
@@ -191,7 +191,7 @@ public sealed class InstallmentPlanTests
     public async Task Replaying_events_rebuilds_the_same_state()
     {
         var plan = NewPlan();
-        plan.Update("Renamed", Leo, [new Allocation(Leo, 90000)], 3, Now, Ana);
+        plan.Update("Renamed", Leo, [new Allocation(Leo, 90000)], 3, Now, Ana, categoryId: null);
         plan.PayEarly(3, 100, "Renamed (paid early)", Today, Now, Ana);
 
         var replayed = InstallmentPlan.Create((InstallmentPlanCreated)plan.DomainEvents[0]);
@@ -324,10 +324,10 @@ public sealed class InstallmentPlanTests
         var plan = NewPlanWithDown();
         plan.ClearEvents();
 
-        plan.Update("Car repair", Ana, [new Allocation(Ana, 150000)], 0, Now, Ana);
+        plan.Update("Car repair", Ana, [new Allocation(Ana, 150000)], 0, Now, Ana, categoryId: null);
 
         await Assert.That(plan.Segments.Single().Allocations.Single().Cents).IsEqualTo(150000L);
-        await Assert.That(() => plan.Update("X", Ana, [new Allocation(Ana, 150000)], -1, Now, Ana))
+        await Assert.That(() => plan.Update("X", Ana, [new Allocation(Ana, 150000)], -1, Now, Ana, categoryId: null))
             .Throws<InvalidOperationException>().WithMessageContaining("start at 0");
     }
 

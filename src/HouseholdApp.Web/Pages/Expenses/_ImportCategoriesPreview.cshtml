@@ -1,0 +1,88 @@
+@model HouseholdApp.Web.Pages.Expenses.ImportCategoriesModel
+@using System.Globalization
+@using HouseholdApp.Web.Shared.Localization
+@{
+    var preview = Model.Preview;
+    var plan = preview?.Plan;
+    var currencySymbol = CultureInfo.CurrentCulture.NumberFormat.CurrencySymbol;
+    string Money(long cents) => $"{currencySymbol} {(cents / 100m):F2}";
+}
+<div id="fill-preview">
+    <span asp-validation-summary="ModelOnly" class="field-error"></span>
+    @if (preview is not null)
+    {
+        @if (preview.Errors.Count > 0)
+        {
+            <div class="alert alert-danger" role="alert">
+                <ul class="mb-0">
+                @foreach (var e in preview.Errors.Take(20))
+                {
+                    <li>
+                        @L["Import.Error." + e.Code]
+                        @if (e.LineNumber is not null) { <span>(@L["Expenses.ImportLine", e.LineNumber])</span> }
+                        @if (e.Detail is not null) { <code>@e.Detail</code> }
+                    </li>
+                }
+                </ul>
+            </div>
+        }
+        @if (plan is not null)
+        {
+            <p class="list-row-meta" id="fill-summary">
+                @L["Expenses.CategoryFill.Counts", plan.Matched.Count, plan.Unmatched.Count, plan.AlreadyCategorized, plan.Voided]
+            </p>
+            @if (preview.Categories.Count > 0)
+            {
+                <table class="table table-sm" id="fill-mapping">
+                    <thead>
+                        <tr>
+                            <th>@L["Expenses.CategoryFill.Splitwise"]</th>
+                            <th>@L["Expenses.Category"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < preview.Categories.Count; i++)
+                        {
+                            var row = preview.Categories[i];
+                            var selected = Model.SelectedTarget(row);
+                            var label = string.IsNullOrWhiteSpace(row.SplitwiseCategory) ? "—" : row.SplitwiseCategory;
+                            <tr>
+                                <td>@label <span class="list-row-meta">×@row.Count</span></td>
+                                <td>
+                                    <input type="hidden" name="Mapping[@i].Splitwise" value="@row.SplitwiseCategory" />
+                                    <select name="Mapping[@i].Target" class="form-select form-select-sm" aria-label="@label">
+                                        <option value="none" selected="@(selected == "none")">@L["Expenses.Category.None"]</option>
+                                        @if (!string.IsNullOrWhiteSpace(row.SplitwiseCategory))
+                                        {
+                                            <option value="new" selected="@(selected == "new")">@L["Expenses.CategoryFill.Create", row.SplitwiseCategory]</option>
+                                        }
+                                        @foreach (var c in Model.Categories)
+                                        {
+                                            <option value="@c.Id" selected="@(selected == c.Id.ToString())">@c.Icon @L.CategoryName(c)</option>
+                                        }
+                                    </select>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <button type="submit" class="btn btn-primary"
+                        formaction="@Url.Page("ImportCategories", "Apply", new { householdId = Model.HouseholdId })">
+                    @L["Expenses.CategoryFill.Apply", plan.Matched.Count]
+                </button>
+            }
+            @if (plan.Unmatched.Count > 0)
+            {
+                <details class="mt-3">
+                    <summary class="list-row-meta">@L["Expenses.CategoryFill.UnmatchedList", plan.Unmatched.Count]</summary>
+                    <ul class="list-row-meta" id="fill-unmatched">
+                        @foreach (var u in plan.Unmatched)
+                        {
+                            <li>@L["Expenses.CategoryFill.UnmatchedRow", u.LineNumber, u.Date.ToString("d", CultureInfo.CurrentCulture), u.Description, Money(u.CostCents)]</li>
+                        }
+                    </ul>
+                </details>
+            }
+        }
+    }
+</div>

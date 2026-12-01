@@ -1,0 +1,17 @@
+@using HouseholdApp.Web.Shared.Localization
+@model HouseholdApp.Web.Pages.Expenses.CategoryPickerViewModel
+<select name="@Model.FieldName" id="@(Model.Prefix)-select" class="form-select category-select" aria-label="@L["Expenses.Category"]" data-category-picker>
+    @if (Model.ShowNone)
+    {
+        <option value="" selected="@(Model.Selected is null)">@L["Expenses.Category.None"]</option>
+    }
+    else
+    {
+        @* A placeholder that can't be chosen, so picking any real category fires change. *@
+        <option value="" disabled selected="@(Model.Selected is null)">@L["Expenses.Category.Choose"]</option>
+    }
+    @foreach (var c in Model.Categories)
+    {
+        <option value="@c.Id" selected="@(Model.Selected == c.Id)">@c.Icon @L.CategoryName(c)</option>
+    }
+</select>

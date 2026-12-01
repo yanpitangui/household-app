@@ -1,0 +1,26 @@
+@using HouseholdApp.Web.Shared.Localization
+@model HouseholdApp.Web.Pages.Expenses.CategoryFieldViewModel
+@{
+    var pickerUrl = Url.Page("/Expenses/Activity", "CategoryPicker", new { householdId = Model.HouseholdId, expenseId = Model.ExpenseId, context = Model.Context });
+    var saveUrl = Url.Page("/Expenses/Activity", "Categorize", new { householdId = Model.HouseholdId, expenseId = Model.ExpenseId, context = Model.Context });
+}
+<div class="expense-category-field" id="@Model.Id">
+    @if (Model.Choices is { } choices)
+    {
+        <form hx-post="@saveUrl" hx-trigger="change" hx-target="#@Model.Id" hx-swap="outerHTML">
+            @await Html.PartialAsync("~/Pages/Expenses/_CategoryPicker.cshtml", new CategoryPickerViewModel(choices, Model.Category?.Id, "categoryId", Model.Id))
+        </form>
+    }
+    else
+    {
+        <span class="expense-breakdown-label">@L["Expenses.Category"]</span>
+        <button type="button" class="category-chip-button" hx-get="@pickerUrl" hx-target="#@Model.Id" hx-swap="outerHTML">
+            @(Model.Category is { } c ? $"{c.Icon} {L.CategoryName(c)}" : L["Expenses.Category.None"].Value)
+            <span class="category-change">@L["Expenses.Category.Change"]</span>
+        </button>
+        @if (Model.Error is { } error)
+        {
+            <span class="field-error">@error</span>
+        }
+    }
+</div>

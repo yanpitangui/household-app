@@ -27,14 +27,15 @@ public sealed class RecurringExpenseCommandService(
     public async Task<Guid> CreateAsync(
         Guid householdId, Guid groupId, string description, RecurrenceSchedule schedule,
         IReadOnlyList<FundingSourceDto> fundingSources, IReadOnlyList<AllocationDto> allocations, bool catchUp,
-        CancellationToken ct = default)
+        Guid? categoryId = null, CancellationToken ct = default)
     {
         await EnsureActiveOwnedGroupAsync(householdId, groupId, ct);
+        await ExpenseCommandService.EnsureUsableCategoryAsync(session, householdId, categoryId, keep: null, ct);
         var now = time.GetUtcNow();
         var zone = await clock.ZoneAsync(householdId, ct);
         var template = RecurringExpense.Create(
             householdId, groupId, description, ToDomain(fundingSources), ToDomain(allocations), schedule, zone, catchUp, now,
-            currentUser.Id);
+            currentUser.Id, categoryId: categoryId);
 
         // A past catch-up and today's already-due first occurrence are both committed with their template.
         var today = HouseholdTime.Today(zone, now);
@@ -61,12 +62,14 @@ public sealed class RecurringExpenseCommandService(
     public async Task UpdateAsync(
         Guid householdId, Guid recurringExpenseId, string description, RecurrenceSchedule schedule,
         IReadOnlyList<FundingSourceDto> fundingSources, IReadOnlyList<AllocationDto> allocations,
-        CancellationToken ct = default)
+        Guid? categoryId, CancellationToken ct = default)
     {
         var (stream, template) = await LoadAsync(householdId, recurringExpenseId, ct);
+        await ExpenseCommandService.EnsureUsableCategoryAsync(session, householdId, categoryId, keep: template.CategoryId, ct);
         var zone = await clock.ZoneAsync(householdId, ct);
         template.Update(
-            description, ToDomain(fundingSources), ToDomain(allocations), schedule, zone, time.GetUtcNow(), currentUser.Id);
+            description, ToDomain(fundingSources), ToDomain(allocations), schedule, zone, time.GetUtcNow(), currentUser.Id,
+            categoryId);
         stream.AppendMany(template.DomainEvents.ToArray());
         await session.SaveChangesAsync(ct);
     }

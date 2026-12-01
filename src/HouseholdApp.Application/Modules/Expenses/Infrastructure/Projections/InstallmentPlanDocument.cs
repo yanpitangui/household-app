@@ -22,6 +22,7 @@ public sealed class InstallmentPlanDocument
     public DateTimeOffset? EndedAt { get; set; }
     public Guid? PayoffExpenseId { get; set; }
     public long? PayoffCents { get; set; }
+    public Guid? CategoryId { get; set; }
 
     // A method so that the stored JSON holds only the plan's own fields.
     public InstallmentTerms ToTerms() => new(TotalCents, Count, DownPaymentCents, PurchaseDate, FirstDate);
@@ -44,12 +45,14 @@ public partial class InstallmentPlanProjection : SingleStreamProjection<Installm
         doc.Segments = [new SplitSegment(InstallmentTerms.FirstNumberFor(e.DownPaymentCents), e.Allocations)];
         doc.Status = InstallmentPlanStatus.Active;
         doc.CreatedAt = e.OccurredAt;
+        doc.CategoryId = e.CategoryId;
     }
 
     public void Apply(InstallmentPlanUpdated e, InstallmentPlanDocument doc)
     {
         doc.Description = e.Description;
         doc.PayerId = e.PayerId;
+        doc.CategoryId = e.CategoryId;
         doc.Segments = doc.Segments.Where(s => s.FromNumber < e.Segment.FromNumber).Append(e.Segment).ToList();
     }
 

@@ -27,14 +27,15 @@ public sealed class InstallmentPlanCommandService(
     public async Task<Guid> CreateAsync(
         Guid householdId, Guid groupId, string description, Guid payerId, long totalCents, long downPaymentCents,
         int count, DateOnly purchaseDate, DateOnly firstDate, IReadOnlyList<AllocationDto> allocations,
-        CancellationToken ct = default)
+        Guid? categoryId = null, CancellationToken ct = default)
     {
         await EnsureActiveOwnedGroupAsync(householdId, groupId, ct);
+        await ExpenseCommandService.EnsureUsableCategoryAsync(session, householdId, categoryId, keep: null, ct);
         var now = time.GetUtcNow();
         var today = await householdClock.TodayAsync(householdId, ct);
         var plan = InstallmentPlan.Create(
             householdId, groupId, description, payerId, totalCents, downPaymentCents, count, purchaseDate, firstDate,
-            ToDomain(allocations), today, now, currentUser.Id);
+            ToDomain(allocations), today, now, currentUser.Id, categoryId: categoryId);
 
         var dueNumbers = plan.DueNumbers(today).ToList();
         var installments = dueNumbers.Select(n => plan.BuildInstallment(n, now, coveredByPlanEvent: true)).ToList();
@@ -51,12 +52,13 @@ public sealed class InstallmentPlanCommandService(
 
     public async Task UpdateAsync(
         Guid householdId, Guid planId, string description, Guid payerId, IReadOnlyList<AllocationDto> allocations,
-        CancellationToken ct = default)
+        Guid? categoryId, CancellationToken ct = default)
     {
         var now = time.GetUtcNow();
         var (stream, plan) = await LoadPlanAsync(householdId, planId, ct);
+        await ExpenseCommandService.EnsureUsableCategoryAsync(session, householdId, categoryId, keep: plan.CategoryId, ct);
         var fromNumber = await NextNumberAsync(plan, ct);
-        plan.Update(description, payerId, ToDomain(allocations), fromNumber, now, currentUser.Id);
+        plan.Update(description, payerId, ToDomain(allocations), fromNumber, now, currentUser.Id, categoryId);
         stream.AppendMany(plan.DomainEvents.ToArray());
         await session.SaveChangesAsync(ct);
     }

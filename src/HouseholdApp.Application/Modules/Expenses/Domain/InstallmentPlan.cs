@@ -22,6 +22,7 @@ public sealed class InstallmentPlan : AggregateRoot
     public DateOnly FirstDate { get; private set; }
     public IReadOnlyList<SplitSegment> Segments { get; private set; } = [];
     public InstallmentPlanStatus Status { get; private set; }
+    public Guid? CategoryId { get; private set; }
 
     public InstallmentTerms Terms => new(TotalCents, Count, DownPaymentCents, PurchaseDate, FirstDate);
 
@@ -31,7 +32,7 @@ public sealed class InstallmentPlan : AggregateRoot
         Guid householdId, Guid expenseGroupId, string description, Guid payerId,
         long totalCents, long downPaymentCents, int count, DateOnly purchaseDate, DateOnly firstDate,
         IReadOnlyList<Allocation> allocations, DateOnly today, DateTimeOffset now, Guid performedByUserId,
-        Guid? id = null)
+        Guid? id = null, Guid? categoryId = null)
     {
         if (count is < InstallmentSchedule.MinCount or > InstallmentSchedule.MaxCount)
             throw new DomainRuleException("Errors.Plan.Count",
@@ -53,7 +54,8 @@ public sealed class InstallmentPlan : AggregateRoot
         var catchUp = terms.Numbers.Count(n => terms.DueDate(n) <= today);
         var created = new InstallmentPlanCreated(
             Guid.CreateVersion7(), now, planId, householdId, expenseGroupId, description, payerId,
-            totalCents, downPaymentCents, count, purchaseDate, firstDate, allocations, catchUp, performedByUserId);
+            totalCents, downPaymentCents, count, purchaseDate, firstDate, allocations, catchUp, performedByUserId,
+            categoryId);
 
         var plan = Create(created);
         plan.Raise(created);
@@ -75,13 +77,13 @@ public sealed class InstallmentPlan : AggregateRoot
             now, PayerId,
             id: InstallmentSchedule.InstallmentExpenseId(Id, number),
             installment: new InstallmentLink(Id, number, Count),
-            coveredByPlanEvent: coveredByPlanEvent);
+            coveredByPlanEvent: coveredByPlanEvent, categoryId: CategoryId);
     }
 
     /// <summary>Description, payer and split for installments <paramref name="fromNumber"/>..Count (not yet created).</summary>
     public void Update(
         string description, Guid payerId, IReadOnlyList<Allocation> allocations, int fromNumber,
-        DateTimeOffset now, Guid performedByUserId)
+        DateTimeOffset now, Guid performedByUserId, Guid? categoryId)
     {
         EnsureActive();
         if (fromNumber < Terms.FirstNumber)
@@ -92,7 +94,7 @@ public sealed class InstallmentPlan : AggregateRoot
 
         var updated = new InstallmentPlanUpdated(
             Guid.CreateVersion7(), now, Id, HouseholdId, ExpenseGroupId, description, payerId, segment,
-            Description, performedByUserId);
+            Description, performedByUserId, categoryId);
         Apply(updated);
         Raise(updated);
     }
@@ -117,7 +119,7 @@ public sealed class InstallmentPlan : AggregateRoot
             new DateTimeOffset(today, TimeOnly.MinValue, TimeSpan.Zero),
             [new FundingSource(PayerId, payoffCents)], allocations, now, performedByUserId,
             installment: new InstallmentLink(Id, fromNumber, Count, ThroughNumber: Count),
-            coveredByPlanEvent: true);
+            coveredByPlanEvent: true, categoryId: CategoryId);
 
         var paid = new InstallmentPlanPaidEarly(
             Guid.CreateVersion7(), now, Id, HouseholdId, ExpenseGroupId, Description, expense.Id,
@@ -157,13 +159,15 @@ public sealed class InstallmentPlan : AggregateRoot
         PurchaseDate = e.PurchaseDate,
         FirstDate = e.FirstDate,
         Segments = [new SplitSegment(InstallmentTerms.FirstNumberFor(e.DownPaymentCents), e.Allocations)],
-        Status = InstallmentPlanStatus.Active
+        Status = InstallmentPlanStatus.Active,
+        CategoryId = e.CategoryId
     };
 
     public void Apply(InstallmentPlanUpdated e)
     {
         Description = e.Description;
         PayerId = e.PayerId;
+        CategoryId = e.CategoryId;
         Segments = Segments.Where(s => s.FromNumber < e.Segment.FromNumber).Append(e.Segment).ToList();
     }
 

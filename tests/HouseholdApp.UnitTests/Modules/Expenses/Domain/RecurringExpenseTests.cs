@@ -44,7 +44,7 @@ public sealed class RecurringExpenseTests
         var template = Create(Monthly(2026, 12, 1));
 
         await Assert.That(() => template.Update(
-                "Rent", [new FundingSource(Ana, 0)], [new Allocation(Ana, 0)], Monthly(2026, 12, 1), Utc, Now, Ana))
+                "Rent", [new FundingSource(Ana, 0)], [new Allocation(Ana, 0)], Monthly(2026, 12, 1), Utc, Now, Ana, categoryId: null))
             .Throws<InvalidOperationException>();
     }
 
@@ -136,7 +136,7 @@ public sealed class RecurringExpenseTests
     {
         var template = Create(Monthly(2026, 12, 1));
 
-        template.Update("Rent", Funding, Split, Monthly(2026, 11, 20), Utc, Now, Ana);
+        template.Update("Rent", Funding, Split, Monthly(2026, 11, 20), Utc, Now, Ana, categoryId: null);
 
         await Assert.That(template.NextOccurrenceAt).IsEqualTo(new DateTimeOffset(2026, 11, 20, 9, 0, 0, TimeSpan.Zero));
     }
@@ -148,7 +148,7 @@ public sealed class RecurringExpenseTests
         template.ClearEvents();
 
         template.Update("Rent", [new FundingSource(Ana, 120_00)],
-            [new Allocation(Ana, 60_00), new Allocation(Leo, 60_00)], Monthly(2026, 12, 1), Utc, Now, Ana);
+            [new Allocation(Ana, 60_00), new Allocation(Leo, 60_00)], Monthly(2026, 12, 1), Utc, Now, Ana, categoryId: null);
 
         var updated = (RecurringExpenseUpdated)template.DomainEvents.Single();
         await Assert.That(updated.PreviousAmountCents).IsEqualTo(100_00);
@@ -160,9 +160,9 @@ public sealed class RecurringExpenseTests
     {
         var template = Create(Monthly(2026, 1, 15));
 
-        template.Update("Renamed", Funding, Split, Monthly(2026, 1, 15), Utc, Now, Ana);
+        template.Update("Renamed", Funding, Split, Monthly(2026, 1, 15), Utc, Now, Ana, categoryId: null);
 
-        await Assert.That(() => template.Update("Rent", Funding, Split, Monthly(2026, 2, 15), Utc, Now, Ana))
+        await Assert.That(() => template.Update("Rent", Funding, Split, Monthly(2026, 2, 15), Utc, Now, Ana, categoryId: null))
             .Throws<InvalidOperationException>();
     }
 
@@ -175,7 +175,7 @@ public sealed class RecurringExpenseTests
 
         await Assert.That(template.Status).IsEqualTo(RecurringExpenseStatus.Ended);
         await Assert.That(template.DueOccurrences(Now.AddYears(1), Utc)).IsEmpty();
-        await Assert.That(() => template.Update("Rent", Funding, Split, Monthly(2026, 12, 1), Utc, Now, Ana))
+        await Assert.That(() => template.Update("Rent", Funding, Split, Monthly(2026, 12, 1), Utc, Now, Ana, categoryId: null))
             .Throws<InvalidOperationException>();
     }
 
@@ -253,7 +253,7 @@ public sealed class RecurringExpenseTests
         var template = Create(Monthly(2026, 12, 1));
         template.Pause(Now, Ana);
 
-        template.Update("Renamed", Funding, Split, Monthly(2026, 12, 5), Utc, Now, Ana);
+        template.Update("Renamed", Funding, Split, Monthly(2026, 12, 5), Utc, Now, Ana, categoryId: null);
 
         await Assert.That(template.Description).IsEqualTo("Renamed");
         await Assert.That(template.Status).IsEqualTo(RecurringExpenseStatus.Paused);
@@ -274,7 +274,7 @@ public sealed class RecurringExpenseTests
     public async Task Replaying_the_events_rebuilds_the_same_state()
     {
         var template = Create(Monthly(2026, 12, 1));
-        template.Update("Renamed", Funding, Split, Monthly(2026, 12, 5), Utc, Now, Ana);
+        template.Update("Renamed", Funding, Split, Monthly(2026, 12, 5), Utc, Now, Ana, categoryId: null);
         var events = template.DomainEvents.ToList();
 
         var replayed = RecurringExpense.Create((RecurringExpenseCreated)events[0]);
@@ -387,7 +387,7 @@ public sealed class RecurringExpenseTests
     {
         var template = Create(Monthly(2026, 12, 1));
 
-        template.Update("Rent", Funding, Split, Monthly(2026, 12, 5), Utc, Now, Ana);
+        template.Update("Rent", Funding, Split, Monthly(2026, 12, 5), Utc, Now, Ana, categoryId: null);
 
         await Assert.That(template.DomainEvents.OfType<RecurringExpenseCreated>().Single().LocalTime).IsTrue();
         await Assert.That(template.DomainEvents.OfType<RecurringExpenseUpdated>().Single().LocalTime).IsTrue();

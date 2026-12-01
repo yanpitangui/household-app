@@ -206,6 +206,11 @@ if (!window.householdApp.siteEventsBound) {
             .forEach(refreshAppSelect);
     });
 
+    // htmx:load names the new content itself; an outerHTML swap leaves afterSwap's target detached.
+    document.addEventListener('htmx:load', (e) => {
+        if (e.detail?.elt instanceof Element) initAppSelects(e.detail.elt);
+    });
+
     document.addEventListener('htmx:afterSettle', (e) => {
         const target = (e.detail?.target instanceof Element) ? e.detail.target : document;
         initAppSelects(target);

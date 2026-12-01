@@ -18,7 +18,8 @@ public sealed record ExpenseListItem(
     InstallmentLink? Installment = null,
     InstallmentPlanSummary? Plan = null,
     bool IsVoided = false,
-    bool IsCorrection = false);
+    bool IsCorrection = false,
+    ExpenseCategoryDto? Category = null);
 
 public enum InstallmentSlotStatus { Created, Voided, Upcoming, NotCreated }
 
@@ -35,14 +36,16 @@ public sealed record InstallmentPlanPage(
     IReadOnlyList<ExpenseListParticipantDto> SplitPerInstallment, long ViewerShareCents,
     int NextNumber, long? PayoffCents,
     IReadOnlyList<ExpenseListParticipantDto> RemainingShares,
-    long DownPaymentCents = 0);
+    long DownPaymentCents = 0,
+    Guid? CategoryId = null);
 
 public sealed record RecurringExpensePage(
     Guid Id, Guid HouseholdId, string Description, RecurrenceSchedule Schedule, RecurringExpenseStatus Status,
     DateTimeOffset NextOccurrenceAt, Guid ExpenseGroupId, string GroupName, string GroupIcon,
     Guid PayerId, string PayerName, long TotalCents,
     IReadOnlyList<ExpenseListParticipantDto> Split, long ViewerShareCents,
-    IReadOnlyList<ExpenseListItem> Expenses);
+    IReadOnlyList<ExpenseListItem> Expenses,
+    Guid? CategoryId = null);
 
 public enum UpcomingSource { Installment, Recurring }
 
@@ -116,7 +119,8 @@ public sealed record ExpenseDetail(
     IReadOnlyList<AllocationDto> Allocations,
     DateTimeOffset RecordedAt,
     InstallmentLink? Installment = null,
-    Guid? RecurringExpenseId = null);
+    Guid? RecurringExpenseId = null,
+    Guid? CategoryId = null);
 
 public sealed record ExpenseSheet(ExpenseListItem Expense, Guid GroupId, Guid? RecurringExpenseId);
 
@@ -192,6 +196,25 @@ public interface IExpenseQueries
     /// <summary>Plan installments and recurring templates due in the next 30 days; one group when <paramref name="groupId"/> is set.</summary>
     Task<UpcomingSummary> GetUpcomingAsync(
         Guid householdId, Guid? groupId, Guid viewerId, CancellationToken ct = default);
+
+    /// <summary>The category of the latest non-voided expense with the same description, unless since archived.</summary>
+    Task<Guid?> SuggestCategoryAsync(Guid householdId, string description, CancellationToken ct = default);
+
+    /// <summary>Most frequent descriptions first; one group when <paramref name="groupId"/> is set.</summary>
+    Task<IReadOnlyList<UncategorizedRow>> ListUncategorizedAsync(
+        Guid householdId, Guid? groupId = null, CancellationToken ct = default);
+
+    Task<int> CountUncategorizedAsync(Guid householdId, CancellationToken ct = default);
 }
 
 public sealed record GroupScheduleCounts(int ActiveRecurring, int ActivePlans);
+
+/// <summary>
+/// Uncategorized, non-voided expenses of non-deleted groups that share a description (compared by
+/// <see cref="DescriptionKey"/>), for categorizing them in one pick. Description is the most recent spelling.
+/// </summary>
+public sealed record UncategorizedRow(
+    string Key, string Description, int Count, long TotalCents, DateTimeOffset FirstDate, DateTimeOffset LastDate,
+    IReadOnlyList<UncategorizedExpense> Expenses);
+
+public sealed record UncategorizedExpense(Guid Id, string Description, DateTimeOffset Date, long TotalCents, string GroupIcon);
