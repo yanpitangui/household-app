@@ -195,6 +195,11 @@ public sealed class ExpenseReportServiceTests(PostgresFixture db)
             new RecurringPriceChange(netflix.Id, "Netflix", today.AddDays(-2), 3990, 5590));
         await Assert.That(insights.Balance[^1].Cents).IsEqualTo(500 - 300);
         await Assert.That(insights.Settlements[^1].ReceivedCents).IsEqualTo(300);
+        var fronting = insights.Fronting.Single();
+        await Assert.That(fronting.OtherId).IsEqualTo(Bia);
+        await Assert.That(fronting.YouFronted.Single().Description).IsEqualTo("Dinner");
+        await Assert.That(fronting.YouOweCents).IsEqualTo(-500);
+        await Assert.That(fronting.Settled!.DaysAgo).IsEqualTo(0);
     }
 
     [Test]

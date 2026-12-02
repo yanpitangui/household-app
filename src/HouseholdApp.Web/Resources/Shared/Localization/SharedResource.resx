@@ -1528,4 +1528,46 @@
   <data name="Insights.Rhythm.Day" xml:space="preserve">
     <value>Day {0}: {1}</value>
   </data>
+  <data name="Insights.Fronting" xml:space="preserve">
+    <value>What makes up the balance with {0}</value>
+  </data>
+  <data name="Insights.Fronting.YouOwe" xml:space="preserve">
+    <value>From this period's expenses you owe {0} {1}.</value>
+  </data>
+  <data name="Insights.Fronting.TheyOwe" xml:space="preserve">
+    <value>From this period's expenses {0} owes you {1}.</value>
+  </data>
+  <data name="Insights.Fronting.Even" xml:space="preserve">
+    <value>This period's expenses even out.</value>
+  </data>
+  <data name="Insights.Fronting.TheyFronted" xml:space="preserve">
+    <value>{0} paid for you</value>
+  </data>
+  <data name="Insights.Fronting.YouFronted" xml:space="preserve">
+    <value>You paid for {0}</value>
+  </data>
+  <data name="Insights.Fronting.MonthlyYouOwe" xml:space="preserve">
+    <value>Bills that repeat every month leave you owing {0} about {1}/mo</value>
+  </data>
+  <data name="Insights.Fronting.MonthlyTheyOwe" xml:space="preserve">
+    <value>Bills that repeat every month leave {0} owing you about {1}/mo</value>
+  </data>
+  <data name="Insights.Fronting.Split" xml:space="preserve">
+    <value>this period, {0} from them and {1} from everything else.</value>
+  </data>
+  <data name="Insights.Fronting.LastSettled" xml:space="preserve">
+    <value>Last settled {0} days ago</value>
+  </data>
+  <data name="Insights.Fronting.SinceYouOwe" xml:space="preserve">
+    <value>you owe {0} more since then</value>
+  </data>
+  <data name="Insights.Fronting.SinceTheyOwe" xml:space="preserve">
+    <value>you're owed {0} more since then</value>
+  </data>
+  <data name="Insights.Fronting.NeverSettled" xml:space="preserve">
+    <value>Never settled.</value>
+  </data>
+  <data name="Insights.Fronting.Hint" xml:space="preserve">
+    <value>Each side is what one of you paid beyond your own share. 🔁 marks bills paid the same way in at least 3 of the last 4 months. Settlements aren't counted here.</value>
+  </data>
 </root>

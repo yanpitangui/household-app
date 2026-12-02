@@ -83,7 +83,8 @@ public sealed record InsightsReport(
     IReadOnlyList<PayerFlow> Flows,
     IReadOnlyList<BalancePoint> Balance,
     IReadOnlyList<SettlementMonth> Settlements,
-    IReadOnlyDictionary<Guid, string> MemberNames);
+    IReadOnlyDictionary<Guid, string> MemberNames,
+    IReadOnlyList<FrontingPair> Fronting);
 
 /// <summary>A recurring template whose amount was edited; amounts are the template's full cost.</summary>
 public sealed record RecurringPriceChange(Guid TemplateId, string Description, DateOnly Date, long OldCents, long NewCents);

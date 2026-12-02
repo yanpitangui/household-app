@@ -2502,6 +2502,13 @@ a.activity-chip:hover { color: var(--text-primary); border-color: rgba(184,168,1
 .insight-table th { font-weight: 500; color: var(--text-secondary); font-size: 12px; padding: 4px 0; border-bottom: 1px solid var(--border-color); text-align: left; }
 .insight-habit { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
 .insight-card-new .insight-card-sub { color: #199e70; }
+.fronting-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.fronting-column-title { font-size: 13px; color: var(--text-secondary); margin-bottom: 4px; }
+.fronting-column-title strong { color: var(--text-primary); margin-left: 4px; }
+.fronting-lines { list-style: none; padding: 0; margin: 0; font-size: 13px; }
+.fronting-lines li { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--border-color); }
+.fronting-lines li:last-child { border-bottom: none; }
+.fronting-empty { color: var(--text-secondary); }
 .insight-table td { padding: 8px 0; border-bottom: 1px solid var(--border-color); color: var(--text-primary); }
 .insight-table tr:last-child td { border-bottom: none; }
 .insight-table .num { text-align: right; padding-left: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }

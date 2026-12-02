@@ -12,6 +12,8 @@
     var insights = Model.Insights;
     var currency = CultureInfo.CurrentCulture.NumberFormat.CurrencySymbol;
     string Change(decimal c) => c.ToString("+0%;−0%;0%", CultureInfo.CurrentCulture);
+    // Amounts in the direction of the balance they explain: a part pulling the other way reads negative.
+    string Along(long cents, long net) => (cents * Math.Sign(net)) is var v && v < 0 ? "−" + ReportCharts.Money(-v) : ReportCharts.Money(v);
     string CategoryName(Guid id) => categories.GetValueOrDefault(id) is { } c ? $"{c.Icon} {L.CategoryName(c)}" : "?";
 }
 
@@ -225,6 +227,68 @@
 }
 
 <h2 class="insight-section-title">@L["Insights.BetweenMembers"]</h2>
+
+@foreach (var f in insights.Fronting)
+{
+    var other = insights.MemberNames.GetValueOrDefault(f.OtherId) ?? "?";
+    <section class="app-card report-card insight-fronting" aria-labelledby="insight-fronting-title-@f.OtherId" id="insight-fronting">
+        <h2 class="report-card-title" id="insight-fronting-title-@f.OtherId">@L["Insights.Fronting", other]</h2>
+        <p class="report-hint" id="insight-fronting-net" style="margin:0 0 8px">
+            @(f.YouOweCents > 0 ? L["Insights.Fronting.YouOwe", other, ReportCharts.Money(f.YouOweCents)]
+              : f.YouOweCents < 0 ? L["Insights.Fronting.TheyOwe", other, ReportCharts.Money(-f.YouOweCents)]
+              : L["Insights.Fronting.Even"])
+        </p>
+        <div class="fronting-columns">
+            @foreach (var (title, total, lines) in new[]
+            {
+                (L["Insights.Fronting.TheyFronted", other].Value, f.TheyFrontedCents, f.TheyFronted),
+                (L["Insights.Fronting.YouFronted", other].Value, f.YouFrontedCents, f.YouFronted),
+            })
+            {
+                <div class="fronting-column">
+                    <div class="fronting-column-title">@title <strong>@ReportCharts.Money(total)</strong></div>
+                    <ul class="fronting-lines">
+                        @if (lines.Count == 0) { <li class="fronting-empty">—</li> }
+                        @foreach (var l in lines)
+                        {
+                            <li><span>@(l.Repeats ? "🔁 " : "")@(l.IsOthers ? L["Insights.Others"].Value : l.Description)</span><span>@ReportCharts.Money(l.Cents)</span></li>
+                        }
+                    </ul>
+                </div>
+            }
+        </div>
+        @if (f.RepeatingMonthlyCents != 0)
+        {
+            <p class="report-hint" id="insight-fronting-monthly" style="margin:8px 0 0">
+                🔁 @(f.RepeatingMonthlyCents > 0
+                    ? L["Insights.Fronting.MonthlyYouOwe", other, ReportCharts.Money(f.RepeatingMonthlyCents)]
+                    : L["Insights.Fronting.MonthlyTheyOwe", other, ReportCharts.Money(-f.RepeatingMonthlyCents)])
+                @if (f.YouOweCents != 0)
+                {
+                    <text>· @L["Insights.Fronting.Split", Along(f.RepeatingCents, f.YouOweCents), Along(f.OtherCents, f.YouOweCents)]</text>
+                }
+            </p>
+        }
+        @if (f.Settled is { } settled)
+        {
+            <p class="report-hint" id="insight-fronting-settled" style="margin:6px 0 0">
+                @if (settled.DaysAgo is { } ago)
+                {
+                    @L["Insights.Fronting.LastSettled", ago]
+                    @if (settled.SinceCents is { } since && since != 0)
+                    {
+                        <text> · @(since > 0 ? L["Insights.Fronting.SinceYouOwe", ReportCharts.Money(since)] : L["Insights.Fronting.SinceTheyOwe", ReportCharts.Money(-since)])</text>
+                    }
+                }
+                else
+                {
+                    @L["Insights.Fronting.NeverSettled"]
+                }
+            </p>
+        }
+        <p class="report-hint" style="margin:6px 0 0">@L["Insights.Fronting.Hint"]</p>
+    </section>
+}
 
 @if (insights.Flows.Count > 0)
 {

@@ -95,7 +95,8 @@ public sealed class ExpenseReportService(
         }
 
         var flows = MoreInsights.Flows(rows, period);
-        var memberIds = flows.Select(f => f.PayerId)
+        var fronting = FrontingBuilder.Build(sinceRows, settlements, period, viewerId, today, since);
+        var memberIds = flows.Select(f => f.PayerId).Concat(fronting.Select(f => f.OtherId))
             .Concat(settlements.SelectMany(s => new[] { s.PayerId, s.RecipientId })).Append(viewerId).Distinct();
         var names = (await userQuery.GetByIdsAsync(memberIds, ct)).ToDictionary(p => p.Id, p => p.DisplayName);
 
@@ -109,7 +110,8 @@ public sealed class ExpenseReportService(
             flows,
             MoreInsights.Balance(sinceRows, opening, settlements, period, viewerId),
             MoreInsights.Settlements(settlements, period, viewerId),
-            names);
+            names,
+            fronting);
     }
 
     // Template edits in the 12 months up to the period end that changed the amount, newest first.

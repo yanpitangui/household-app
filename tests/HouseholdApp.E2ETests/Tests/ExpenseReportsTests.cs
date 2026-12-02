@@ -144,6 +144,8 @@ public class ExpenseReportsTests(PlaywrightFixture pw)
         await page.GotoAsync($"{pw.AppUrl}/h/{householdId}/expenses/insights");
 
         await Assert.That(await page.Locator("#insight-balance-summary").InnerTextAsync()).Contains("You're owed R$ 50.00");
+        var fronting = page.Locator("#insight-fronting");
+        await Assert.That(await fronting.InnerTextAsync()).Contains("You paid for").And.Contains("Dinner").And.Contains("Never settled");
         await page.Locator("#insight-flow-title + .report-chart svg").WaitForAsync();
         await page.Locator("#insight-tree-title + .report-chart svg").WaitForAsync();
 

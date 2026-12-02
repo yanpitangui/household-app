@@ -1528,4 +1528,46 @@
   <data name="Insights.Rhythm.Day" xml:space="preserve">
     <value>Dia {0}: {1}</value>
   </data>
+  <data name="Insights.Fronting" xml:space="preserve">
+    <value>De onde vem o saldo com {0}</value>
+  </data>
+  <data name="Insights.Fronting.YouOwe" xml:space="preserve">
+    <value>Pelas despesas do período você deve {1} a {0}.</value>
+  </data>
+  <data name="Insights.Fronting.TheyOwe" xml:space="preserve">
+    <value>Pelas despesas do período {0} te deve {1}.</value>
+  </data>
+  <data name="Insights.Fronting.Even" xml:space="preserve">
+    <value>As despesas do período se equilibram.</value>
+  </data>
+  <data name="Insights.Fronting.TheyFronted" xml:space="preserve">
+    <value>{0} pagou por você</value>
+  </data>
+  <data name="Insights.Fronting.YouFronted" xml:space="preserve">
+    <value>Você pagou por {0}</value>
+  </data>
+  <data name="Insights.Fronting.MonthlyYouOwe" xml:space="preserve">
+    <value>Contas que se repetem todo mês fazem você dever a {0} cerca de {1}/mês</value>
+  </data>
+  <data name="Insights.Fronting.MonthlyTheyOwe" xml:space="preserve">
+    <value>Contas que se repetem todo mês fazem {0} te dever cerca de {1}/mês</value>
+  </data>
+  <data name="Insights.Fronting.Split" xml:space="preserve">
+    <value>neste período, {0} delas e {1} do resto.</value>
+  </data>
+  <data name="Insights.Fronting.LastSettled" xml:space="preserve">
+    <value>Último acerto há {0} dias</value>
+  </data>
+  <data name="Insights.Fronting.SinceYouOwe" xml:space="preserve">
+    <value>desde então você deve mais {0}</value>
+  </data>
+  <data name="Insights.Fronting.SinceTheyOwe" xml:space="preserve">
+    <value>desde então te devem mais {0}</value>
+  </data>
+  <data name="Insights.Fronting.NeverSettled" xml:space="preserve">
+    <value>Nunca acertaram.</value>
+  </data>
+  <data name="Insights.Fronting.Hint" xml:space="preserve">
+    <value>Cada lado é o que um de vocês pagou além da própria parte. 🔁 marca contas pagas do mesmo jeito em pelo menos 3 dos últimos 4 meses. Acertos não entram aqui.</value>
+  </data>
 </root>
