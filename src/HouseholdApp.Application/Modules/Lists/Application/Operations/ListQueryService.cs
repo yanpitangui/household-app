@@ -47,14 +47,16 @@ public sealed class ListQueryService(NpgsqlDataSource db, ICatalogQueries catalo
             .Where(i => i.CategoryId.HasValue)
             .Select(i => i.CategoryId!.Value)
             .Distinct();
-        var categories = await catalogQueries.GetCategoriesByIdsAsync(categoryIds, ct);
-
         var userIds = rawItems
             .Where(i => i.AddedBy != Guid.Empty)
             .Select(i => i.AddedBy)
             .Distinct();
-        var users = (await userQuery.GetByIdsAsync(userIds, ct))
-            .ToDictionary(u => u.Id);
+
+        // Category and user names come from other modules' caches, so both load together.
+        var categoriesTask = catalogQueries.GetCategoriesByIdsAsync(categoryIds, ct);
+        var usersTask = userQuery.GetByIdsAsync(userIds, ct);
+        var categories = await categoriesTask;
+        var users = (await usersTask).ToDictionary(u => u.Id);
 
         var items = rawItems.Select(i =>
         {

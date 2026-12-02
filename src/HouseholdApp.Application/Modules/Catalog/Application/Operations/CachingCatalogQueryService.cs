@@ -27,21 +27,21 @@ internal sealed class CachingCatalogQueryService(ICatalogQueries inner, IFusionC
         var result = new Dictionary<Guid, CategoryDto>();
         var missing = new List<Guid>();
 
-        foreach (var id in idList)
+        // A lookup the in-memory level misses waits on Redis, so all of them run together.
+        var cached = await Task.WhenAll(
+            idList.Select(id => cache.TryGetAsync<CategoryDto>(CatalogCacheKeys.CategoryById(id), token: ct).AsTask()));
+        for (var i = 0; i < idList.Count; i++)
         {
-            var cached = await cache.TryGetAsync<CategoryDto>(CatalogCacheKeys.CategoryById(id), token: ct);
-            if (cached.HasValue) result[id] = cached.Value;
-            else missing.Add(id);
+            if (cached[i].HasValue) result[idList[i]] = cached[i].Value;
+            else missing.Add(idList[i]);
         }
 
         if (missing.Count > 0)
         {
             var fetched = await inner.GetCategoriesByIdsAsync(missing, ct);
-            foreach (var (id, dto) in fetched)
-            {
-                result[id] = dto;
-                await cache.SetAsync(CatalogCacheKeys.CategoryById(id), dto, EntryOptions, token: ct);
-            }
+            foreach (var (id, dto) in fetched) result[id] = dto;
+            await Task.WhenAll(fetched.Select(entry =>
+                cache.SetAsync(CatalogCacheKeys.CategoryById(entry.Key), entry.Value, EntryOptions, token: ct).AsTask()));
         }
 
         return result;

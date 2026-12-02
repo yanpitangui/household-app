@@ -87,6 +87,7 @@ builder.Services.AddRazorPages(options =>
     options.Conventions.AllowAnonymousToPage("/Error");
     options.Conventions.AllowAnonymousToPage("/NotFound");
     options.Conventions.AllowAnonymousToPage("/SetCulture");
+    options.Conventions.ConfigureFilter(new RazorHandlerTelemetryFilter());
 }).AddViewLocalization()
     .AddMvcOptions(o => o.ModelBinderProviders.Insert(0, new InvariantDecimalModelBinderProvider()));
 builder.Services.AddSingleton(TimeProvider.System);

@@ -37,8 +37,11 @@ public class ListModel(
 
     public async Task OnGetAsync()
     {
-        List = await listQueries.GetAsync(ListId);
-        Categories = await catalogQueries.GetCategoriesAsync(HouseholdId, CurrentLanguage);
+        // The list and the household's categories come from separate stores, so they load together.
+        var listTask = listQueries.GetAsync(ListId);
+        var categoriesTask = catalogQueries.GetCategoriesAsync(HouseholdId, CurrentLanguage);
+        List = await listTask;
+        Categories = await categoriesTask;
     }
 
     public async Task<IActionResult> OnGetSuggestAsync(string itemName)

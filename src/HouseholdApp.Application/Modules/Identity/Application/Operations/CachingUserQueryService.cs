@@ -27,21 +27,21 @@ internal sealed class CachingUserQueryService(IUserQuery inner, IFusionCache cac
         var result = new List<UserProfile>();
         var missing = new List<Guid>();
 
-        foreach (var id in idList)
+        // A lookup the in-memory level misses waits on Redis, so all of them run together.
+        var cached = await Task.WhenAll(
+            idList.Select(id => cache.TryGetAsync<UserProfile>(UserCacheKeys.ById(id), token: ct).AsTask()));
+        for (var i = 0; i < idList.Count; i++)
         {
-            var cached = await cache.TryGetAsync<UserProfile>(UserCacheKeys.ById(id), token: ct);
-            if (cached.HasValue) result.Add(cached.Value);
-            else missing.Add(id);
+            if (cached[i].HasValue) result.Add(cached[i].Value);
+            else missing.Add(idList[i]);
         }
 
         if (missing.Count > 0)
         {
             var fetched = await inner.GetByIdsAsync(missing, ct);
-            foreach (var profile in fetched)
-            {
-                result.Add(profile);
-                await cache.SetAsync(UserCacheKeys.ById(profile.Id), profile, EntryOptions, token: ct);
-            }
+            result.AddRange(fetched);
+            await Task.WhenAll(fetched.Select(profile =>
+                cache.SetAsync(UserCacheKeys.ById(profile.Id), profile, EntryOptions, token: ct).AsTask()));
         }
 
         return result;
