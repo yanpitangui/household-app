@@ -9,6 +9,8 @@ public sealed class ExpenseReadModel
     public Guid HouseholdId { get; set; }
     public Guid ExpenseGroupId { get; set; }
     public string Description { get; set; } = default!;
+    public string DescriptionKey { get; set; } = "";
+    public string DescriptionStem { get; set; } = "";
     public DateTimeOffset Date { get; set; }
     public long TotalCents { get; set; }
     public bool IsVoided { get; set; }
@@ -38,7 +40,7 @@ public partial class ExpenseReadModelProjection : SingleStreamProjection<Expense
         model.Id = e.ExpenseId;
         model.HouseholdId = e.HouseholdId;
         model.ExpenseGroupId = e.ExpenseGroupId;
-        model.Description = e.Description;
+        Describe(model, e.Description);
         model.Date = e.Date;
         model.TotalCents = e.FundingSources.Sum(f => f.Cents);
         model.FundingSources = e.FundingSources;
@@ -60,7 +62,7 @@ public partial class ExpenseReadModelProjection : SingleStreamProjection<Expense
 
     public void Apply(ExpenseRenamed e, ExpenseReadModel model)
     {
-        model.Description = e.Description;
+        Describe(model, e.Description);
         model.RenameBatchId = e.BatchId;
         model.PreviousDescription = e.PreviousDescription;
     }
@@ -69,5 +71,12 @@ public partial class ExpenseReadModelProjection : SingleStreamProjection<Expense
     {
         model.IsVoided = true;
         model.VoidReason = e.Reason;
+    }
+
+    private static void Describe(ExpenseReadModel model, string description)
+    {
+        model.Description = description;
+        model.DescriptionKey = DescriptionKey.For(description);
+        model.DescriptionStem = DescriptionStem.For(description);
     }
 }

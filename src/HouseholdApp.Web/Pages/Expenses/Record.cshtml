@@ -57,8 +57,12 @@
     <div id="panel-a" class="app-card">
         <div class="record-desc-row">
             <div class="record-desc-icon">📝</div>
-            <input asp-for="Description" id="desc-input" class="record-desc-input"
-                   placeholder="@L["Expenses.DescriptionPlaceholder"]" autocomplete="off" />
+            <div class="record-desc-field">
+                <input asp-for="Description" id="desc-input" class="record-desc-input"
+                       placeholder="@L["Expenses.DescriptionPlaceholder"]" autocomplete="off"
+                       role="combobox" aria-autocomplete="list" aria-controls="desc-suggestions" aria-expanded="false" />
+                <div id="desc-suggestions" class="desc-suggestions" role="listbox" hidden></div>
+            </div>
         </div>
         <span asp-validation-for="Description" class="field-error"></span>
 
@@ -306,31 +310,130 @@
 
 @section Scripts {
 <script>
+  {
+    let categoryChosen = @(Model.CategoryId is not null || Model.ExpenseId is not null || Model.PlanId is not null || Model.RecurringId is not null ? "true" : "false");
+
     // Preselects the category last used for the typed description, until the user picks one themselves.
     (() => {
         const picker = document.querySelector('[data-category-picker]');
         const desc = document.getElementById('desc-input');
         if (!picker || !desc) return;
-        let touched = @(Model.CategoryId is not null || Model.ExpenseId is not null || Model.PlanId is not null || Model.RecurringId is not null ? "true" : "false");
         // Only a person's pick fires change (the custom dropdown dispatches it on click); suggestions set the value
         // directly, so any change means the user chose and later suggestions must leave it alone.
-        picker.addEventListener('change', () => { touched = true; });
+        picker.addEventListener('change', () => { categoryChosen = true; });
         const url = '@Html.Raw(Url.Page("Record", "SuggestCategory", new { householdId = Model.HouseholdId }))';
         let timer, seq = 0;
         desc.addEventListener('input', () => {
-            if (touched) return;
+            if (categoryChosen) return;
             clearTimeout(timer);
             timer = setTimeout(async () => {
                 const mine = ++seq;
                 try {
                     const res = await fetch(url + '&description=' + encodeURIComponent(desc.value), { headers: { 'Accept': 'application/json' } });
-                    if (!res.ok || mine !== seq || touched) return;
+                    if (!res.ok || mine !== seq || categoryChosen) return;
                     const { categoryId } = await res.json();
                     if (picker.querySelector(`option[value="${categoryId ?? ''}"]`)) picker.value = categoryId ?? '';
                 } catch { }
             }, 400);
         });
     })();
+
+    (() => {
+        const desc = document.getElementById('desc-input');
+        const box = document.getElementById('desc-suggestions');
+        const picker = document.querySelector('[data-category-picker]');
+        if (!desc || !box || @(showEditLabels ? "true" : "false")) return;
+        const url = '@Html.Raw(Url.Page("Record", "SuggestDescriptions", new { householdId = Model.HouseholdId }))';
+        const answers = new Map();
+        let timer, inflight, active = -1;
+
+        const items = () => Array.from(box.querySelectorAll('.desc-suggestion'));
+        const close = () => {
+            clearTimeout(timer);
+            inflight?.abort();
+            box.hidden = true; box.replaceChildren(); active = -1;
+            desc.setAttribute('aria-expanded', 'false');
+        };
+        const highlight = i => {
+            const all = items();
+            active = all.length ? (i + all.length) % all.length : -1;
+            all.forEach((el, n) => el.classList.toggle('active', n === active));
+        };
+        const render = suggestions => {
+            box.replaceChildren(...suggestions.map(s => {
+                const option = s.categoryId && picker?.querySelector(`option[value="${s.categoryId}"]`);
+                const el = document.createElement('button');
+                el.type = 'button';
+                el.className = 'desc-suggestion';
+                el.setAttribute('role', 'option');
+                el.dataset.description = s.description;
+                el.dataset.categoryId = option ? s.categoryId : '';
+                const name = document.createElement('span');
+                name.className = 'desc-suggestion-name';
+                name.textContent = s.description;
+                el.append(name);
+                if (option) {
+                    const category = document.createElement('span');
+                    category.className = 'desc-suggestion-category';
+                    category.textContent = option.textContent.trim();
+                    el.append(category);
+                }
+                return el;
+            }));
+            active = -1;
+            box.hidden = suggestions.length === 0;
+            desc.setAttribute('aria-expanded', box.hidden ? 'false' : 'true');
+        };
+        const fetchFor = text => {
+            if (!answers.has(text)) {
+                inflight?.abort();
+                inflight = new AbortController();
+                const request = fetch(url + '&description=' + encodeURIComponent(text), { signal: inflight.signal, headers: { 'Accept': 'application/json' } })
+                    .then(res => res.ok ? res.json() : [])
+                    .catch(() => { answers.delete(text); return null; });
+                answers.set(text, request);
+            }
+            return answers.get(text);
+        };
+        const show = async () => {
+            const text = desc.value.trim();
+            const suggestions = await fetchFor(text);
+            if (suggestions && document.activeElement === desc && desc.value.trim() === text) render(suggestions);
+        };
+        const pick = el => {
+            desc.value = el.dataset.description;
+            const categoryId = el.dataset.categoryId;
+            if (picker && categoryId) {
+                picker.value = categoryId;
+                refreshAppSelect(picker);
+                categoryChosen = true;
+            }
+            close();
+            document.getElementById('amount-input')?.focus();
+        };
+
+        fetchFor('');
+        desc.addEventListener('focus', show);
+        desc.addEventListener('input', () => {
+            clearTimeout(timer);
+            if (answers.has(desc.value.trim())) show(); else timer = setTimeout(show, 150);
+        });
+        desc.addEventListener('blur', close);
+        desc.addEventListener('keydown', e => {
+            if (box.hidden) return;
+            if (e.key === 'ArrowDown') { e.preventDefault(); highlight(active + 1); }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); highlight(active - 1); }
+            else if (e.key === 'Enter' && active >= 0) { e.preventDefault(); pick(items()[active]); }
+            else if (e.key === 'Escape') close();
+        });
+        // Pointerdown keeps focus on the input, so its blur doesn't close the list before the pick lands.
+        box.addEventListener('pointerdown', e => e.preventDefault());
+        box.addEventListener('click', e => {
+            const el = e.target.closest('.desc-suggestion');
+            if (el) pick(el);
+        });
+    })();
+  }
 </script>
 <script>
 (function () {

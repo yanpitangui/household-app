@@ -1631,6 +1631,21 @@ select.input-validation-error + .app-select .app-select-toggle {
 }
 .record-desc-input:focus { border-bottom-color: rgba(59,130,246,0.5); }
 .record-desc-input::placeholder { color: var(--text-muted); }
+.record-desc-field { position: relative; flex: 1; min-width: 0; display: flex; }
+.desc-suggestions {
+    position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 100;
+    background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1); overflow: hidden;
+}
+.desc-suggestion {
+    display: flex; align-items: center; gap: 8px; width: 100%;
+    padding: 10px 12px; background: none; border: none; text-align: left;
+    color: var(--text-primary); font-family: var(--font-body); font-size: 15px; cursor: pointer;
+}
+.desc-suggestion + .desc-suggestion { border-top: 1px solid var(--border-color); }
+.desc-suggestion:hover, .desc-suggestion.active { background: var(--card-bg-hover); }
+.desc-suggestion-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.desc-suggestion-category { flex-shrink: 0; font-size: 13px; color: var(--text-muted); }
 
 .record-amount-row {
     display: flex; align-items: baseline; gap: 10px; margin-bottom: 24px;

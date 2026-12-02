@@ -736,25 +736,6 @@ public sealed class ExpenseQueryService(
         return groups.Select(g => new ExpenseGroupSummary(g.Id, g.Name, g.Description, GroupIcons.Display(g.Icon))).ToList();
     }
 
-    public async Task<Guid?> SuggestCategoryAsync(Guid householdId, string description, CancellationToken ct = default)
-    {
-        var key = DescriptionKey.For(description);
-        if (key.Length == 0) return null;
-        // Keys are computed in memory, so candidates are narrowed in SQL to categorized expenses first.
-        var candidates = await querySession.Query<ExpenseReadModel>()
-            .Where(e => e.HouseholdId == householdId && !e.IsVoided && e.CategoryId != null)
-            .OrderByDescending(e => e.Date).ThenByDescending(e => e.RecordedAt)
-            .Select(e => new { e.Description, e.CategoryId })
-            .ToListAsync(ct);
-        // Same spelling first, then the same stem ("Faxina 12/12" follows "Faxina").
-        var stem = DescriptionStem.For(description);
-        var match = (candidates.FirstOrDefault(c => DescriptionKey.For(c.Description) == key)
-            ?? candidates.FirstOrDefault(c => DescriptionStem.For(c.Description) == stem))?.CategoryId;
-        if (match is not { } id) return null;
-        var category = await querySession.LoadAsync<ExpenseCategoryDocument>(id, ct);
-        return category is { ArchivedAt: null } ? id : null;
-    }
-
     public async Task<int> CountUncategorizedAsync(Guid householdId, CancellationToken ct = default) =>
         await CountUncategorizedAsync(
             householdId,

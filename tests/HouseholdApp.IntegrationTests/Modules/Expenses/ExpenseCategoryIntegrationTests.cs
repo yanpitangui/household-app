@@ -34,6 +34,9 @@ public sealed class ExpenseCategoryIntegrationTests(PostgresFixture db)
         new(session, Substitute.For<IUserQuery>(), Substitute.For<IHouseholdQueries>(), new FakeTimeProvider(Now),
             new FakeHouseholdClock(new FakeTimeProvider(Now)));
 
+    private static DescriptionSuggestionService Suggestions(IQuerySession session) =>
+        new(new DescriptionIndex(session, new FakeTimeProvider(Now)));
+
     private static CategoryOrganizerService Organizer(IDocumentSession session, IQuerySession qs)
     {
         var clock = new FakeHouseholdClock(new FakeTimeProvider(Now));
@@ -170,8 +173,8 @@ public sealed class ExpenseCategoryIntegrationTests(PostgresFixture db)
         await sut.VoidExpenseAsync(household, voided, null);
 
         await using var qs = Store.QuerySession();
-        await Assert.That(await Queries(qs).SuggestCategoryAsync(household, "PÃO DE AÇÚCAR")).IsEqualTo(groceries);
-        await Assert.That(await Queries(qs).SuggestCategoryAsync(household, "Padaria")).IsNull();
+        await Assert.That(await Suggestions(qs).SuggestCategoryAsync(household, "PÃO DE AÇÚCAR")).IsEqualTo(groceries);
+        await Assert.That(await Suggestions(qs).SuggestCategoryAsync(household, "Padaria")).IsNull();
     }
 
     [Test]
@@ -182,7 +185,71 @@ public sealed class ExpenseCategoryIntegrationTests(PostgresFixture db)
         await RecordAsync(Commands(session), household, group, "Faxina 03/10", groceries);
 
         await using var qs = Store.QuerySession();
-        await Assert.That(await Queries(qs).SuggestCategoryAsync(household, "Faxina")).IsEqualTo(groceries);
+        await Assert.That(await Suggestions(qs).SuggestCategoryAsync(household, "Faxina")).IsEqualTo(groceries);
+    }
+
+    [Test]
+    public async Task Description_suggestions_rank_frequent_names_first_and_carry_their_category()
+    {
+        var (household, group, groceries, restaurants) = await SeedAsync();
+        await using var session = Store.LightweightSession();
+        var sut = Commands(session);
+        await RecordAsync(sut, household, group, "Faxina", groceries, Now.AddDays(-30));
+        await RecordAsync(sut, household, group, "Faxina 12/11", groceries, Now.AddDays(-15));
+        await RecordAsync(sut, household, group, "faxina", groceries, Now.AddDays(-1));
+        await RecordAsync(sut, household, group, "Farmácia", restaurants, Now.AddDays(-2));
+        await RecordAsync(sut, household, group, "Pão de Açúcar", groceries, Now.AddDays(-3));
+
+        await using var qs = Store.QuerySession();
+        var favourites = await Suggestions(qs).SuggestAsync(household, "", 6);
+        await Assert.That(string.Join(", ", favourites.Select(s => s.Description))).IsEqualTo("faxina, Farmácia, Pão de Açúcar");
+        await Assert.That(favourites[0]).IsEqualTo(new DescriptionSuggestion("faxina", groceries));
+
+        var typed = await Suggestions(qs).SuggestAsync(household, "FA", 6);
+        await Assert.That(string.Join(", ", typed.Select(s => s.Description))).IsEqualTo("faxina, Farmácia");
+        await Assert.That(typed[1].CategoryId).IsEqualTo(restaurants);
+
+        await Assert.That((await Suggestions(qs).SuggestAsync(household, "acucar", 6)).Single().Description).IsEqualTo("Pão de Açúcar");
+        await Assert.That((await Suggestions(qs).SuggestAsync(household, "FAXINA", 6)).Single())
+            .IsEqualTo(new DescriptionSuggestion("faxina", groceries));
+    }
+
+    [Test]
+    public async Task Description_suggestions_leave_out_voided_expenses()
+    {
+        var (household, group, groceries, restaurants) = await SeedAsync();
+        await using var session = Store.LightweightSession();
+        var sut = Commands(session);
+        await RecordAsync(sut, household, group, "Mercado", groceries);
+        await sut.VoidExpenseAsync(household, await RecordAsync(sut, household, group, "Mecânico", restaurants), null);
+
+        await using var qs = Store.QuerySession();
+        var suggestions = await Suggestions(qs).SuggestAsync(household, "me", 6);
+        await Assert.That(suggestions.Single()).IsEqualTo(new DescriptionSuggestion("Mercado", groceries));
+    }
+
+    [Test]
+    public async Task Description_suggestions_rank_only_hand_entered_expenses_but_take_categories_from_all()
+    {
+        var (household, group, groceries, _) = await SeedAsync();
+        await using var session = Store.LightweightSession();
+        await RecordAsync(Commands(session), household, group, "Aluguel");
+        for (var month = 1; month <= 3; month++)
+        {
+            var id = Guid.NewGuid();
+            session.Events.StartStream(id, new ExpenseRecorded(Guid.NewGuid(), Now, id, household, group, "Aluguel",
+                Now.AddMonths(-month), [new FundingSource(Ana, 1000)], [new Allocation(Ana, 1000)],
+                RecurringExpenseId: Guid.NewGuid(), CategoryId: groceries));
+            var runId = Guid.NewGuid();
+            session.Events.StartStream(runId, new ExpenseRecorded(Guid.NewGuid(), Now, runId, household, group, "Seguro",
+                Now.AddMonths(-month), [new FundingSource(Ana, 1000)], [new Allocation(Ana, 1000)],
+                RecurringExpenseId: Guid.NewGuid()));
+        }
+        await session.SaveChangesAsync();
+
+        await using var qs = Store.QuerySession();
+        await Assert.That((await Suggestions(qs).SuggestAsync(household, "", 6)).Single())
+            .IsEqualTo(new DescriptionSuggestion("Aluguel", groceries));
     }
 
     [Test]

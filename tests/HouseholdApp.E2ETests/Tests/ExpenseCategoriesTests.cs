@@ -50,6 +50,30 @@ public class ExpenseCategoriesTests(PlaywrightFixture pw)
     }
 
     [Test]
+    public async Task A_description_recorded_before_is_suggested_with_its_category()
+    {
+        await using var ctx = await pw.NewAuthenticatedContextAsync();
+        var householdId = await pw.CreateHouseholdAsync(ctx, $"Cat HH {Guid.NewGuid().ToString("N")[..8]}");
+        var page = await ctx.NewTrackedPageAsync();
+        var groupId = await page.CreateGroupAsync(pw.AppUrl, householdId, "Home");
+
+        await page.GotoAsync($"{pw.AppUrl}/h/{householdId}/expenses/record?group={groupId}");
+        await page.FillAsync("input[name='Description']", "Faxina");
+        await page.FillMoneyAsync("input[data-money='Amount']", "150");
+        await PickAsync(page.Locator("#panel-a"), "Groceries");
+        await page.RunAndWaitForNavigationAsync(
+            () => page.ClickAsync("button[type='submit']:has-text('Record')"),
+            new() { UrlFunc = url => ExpensesPageHelpers.IsGroupPage(url, groupId) });
+
+        await page.GotoAsync($"{pw.AppUrl}/h/{householdId}/expenses/record?group={groupId}");
+        await page.Locator("input[name='Description']").PressSequentiallyAsync("fax");
+        await page.Locator("#desc-suggestions .desc-suggestion:has-text('Faxina')").ClickAsync();
+
+        await Assert.That(await page.InputValueAsync("input[name='Description']")).IsEqualTo("Faxina");
+        await Assert.That(await page.Locator("select[data-category-picker] + .app-select .app-select-label").InnerTextAsync()).Contains("Groceries");
+    }
+
+    [Test]
     public async Task Categories_can_be_added_renamed_and_archived()
     {
         await using var ctx = await pw.NewAuthenticatedContextAsync();

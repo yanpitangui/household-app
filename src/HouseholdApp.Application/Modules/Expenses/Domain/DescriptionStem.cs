@@ -2,7 +2,7 @@ namespace HouseholdApp.Application.Modules.Expenses.Domain;
 
 /// <summary>
 /// The looser form two descriptions are grouped by: the <see cref="DescriptionKey"/> with dates, numbers, month names
-/// and installment words dropped and spaces removed, so "EDP Abril 24", "Edp fevereiro" and "edp" share "edp", and
+/// (full or abbreviated) and installment words dropped and spaces removed, so "EDP Abril 24", "Edp fevereiro" and "edp" share "edp", and
 /// "Pet Love" and "Petlove" share "petlove".
 /// </summary>
 public static class DescriptionStem
@@ -13,6 +13,8 @@ public static class DescriptionStem
         "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
         "january", "february", "march", "april", "may", "june",
         "july", "august", "september", "october", "november", "december",
+        "jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez",
+        "feb", "apr", "aug", "sep", "sept", "oct", "dec",
         "parcela", "parcelas", "installment", "installments"
     ];
 

@@ -199,12 +199,6 @@ public interface IExpenseQueries
     Task<RecurringExpensePage?> GetRecurringExpensePageAsync(
         Guid householdId, Guid recurringExpenseId, Guid viewerId, CancellationToken ct = default);
 
-    /// <summary>
-    /// The category of the latest non-voided expense with the same description, else with the same
-    /// <see cref="DescriptionStem"/>, unless since archived.
-    /// </summary>
-    Task<Guid?> SuggestCategoryAsync(Guid householdId, string description, CancellationToken ct = default);
-
     Task<int> CountUncategorizedAsync(Guid householdId, CancellationToken ct = default);
 
     /// <summary>The same count, for a caller that already holds the household's live group ids.</summary>

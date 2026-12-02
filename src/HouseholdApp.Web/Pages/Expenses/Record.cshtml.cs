@@ -22,6 +22,7 @@ public class RecordExpenseModel(
     IRecurringExpenseCommands recurringCommands,
     IHouseholdQueries householdQueries,
     IExpenseCategories expenseCategories,
+    IDescriptionSuggestions descriptionSuggestions,
     IHouseholdClock householdClock,
     TimeProvider timeProvider) : HouseholdPageModel(currentUser, guard)
 {
@@ -462,6 +463,9 @@ public class RecordExpenseModel(
         {
             categoryId = string.IsNullOrWhiteSpace(description)
                 ? null
-                : await expenseQueries.SuggestCategoryAsync(HouseholdId, description)
+                : await descriptionSuggestions.SuggestCategoryAsync(HouseholdId, description)
         });
+
+    public async Task<IActionResult> OnGetSuggestDescriptionsAsync(string? description) =>
+        new JsonResult(await descriptionSuggestions.SuggestAsync(HouseholdId, description, limit: 6));
 }
