@@ -75,12 +75,23 @@ public static class Extensions
                     .AddSource("Valtuutus")
                     .AddNpgsql()
                     .AddHttpClientInstrumentation();
+
+                // Tags CPU samples with the active span so Grafana can jump from a trace to its flamegraph.
+                // Registered only when the Pyroscope native profiler is loaded (see Dockerfile).
+                if (IsPyroscopeProfilerEnabled(builder.Configuration))
+                {
+                    tracing.AddProcessor(new Pyroscope.OpenTelemetry.PyroscopeSpanProcessor());
+                }
             });
 
         builder.AddOpenTelemetryExporters();
 
         return builder;
     }
+
+    private static bool IsPyroscopeProfilerEnabled(Microsoft.Extensions.Configuration.IConfiguration configuration) =>
+        configuration["CORECLR_ENABLE_PROFILING"] == "1"
+        && configuration["PYROSCOPE_PROFILING_ENABLED"] == "1";
 
     private static TBuilder AddOpenTelemetryExporters<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
     {

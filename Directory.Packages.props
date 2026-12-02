@@ -44,6 +44,9 @@
     <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.20.2" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.20.1" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.StackExchangeRedis" Version="1.20.1-beta.1" />
+    <!-- Keep Pyroscope in step with PYROSCOPE_VERSION in the Dockerfile (managed API ↔ native profiler) -->
+    <PackageVersion Include="Pyroscope" Version="1.6.2" />
+    <PackageVersion Include="Pyroscope.OpenTelemetry" Version="0.5.1" />
     <!-- Scheduling -->
     <PackageVersion Include="Quartz" Version="4.7.3" />
     <PackageVersion Include="Quartz.Dashboard" Version="4.7.3" />
