@@ -10,9 +10,64 @@ public sealed class InsightsBuilderTests
     private static readonly Guid Fun = Guid.NewGuid();
     private static ReportPeriod Month(string key) => ReportPeriod.Parse(ReportGranularity.Month, key)!;
 
-    private static ReportRow Row(string date, long cents, Guid? category = null, string description = "x") =>
+    private static ReportRow Row(
+        string date, long cents, Guid? category = null, string description = "x", ExpenseKind kind = ExpenseKind.OneOff) =>
         new(Guid.NewGuid(), description, DateOnly.Parse(date), cents, [new FundingSource(Ana, cents)], [new Allocation(Ana, cents)],
-            Guid.NewGuid(), category);
+            Guid.NewGuid(), category, kind);
+
+    private static CommittedItem Committed(string date, ExpenseKind kind, long total, long share) =>
+        new(DateOnly.Parse(date), kind, Guid.NewGuid(), "c", total, share);
+
+    // October and November each: one-offs of 1000 (day 5) and 2000 (day 25), and a recurring 5000 on day 10.
+    private static readonly IReadOnlyList<ReportRow> ForecastHistory =
+    [
+        Row("2026-10-05", 1000), Row("2026-10-25", 2000), Row("2026-10-10", 5000, kind: ExpenseKind.Recurring),
+        Row("2026-11-05", 1000), Row("2026-11-25", 2000), Row("2026-11-10", 5000, kind: ExpenseKind.Recurring),
+        Row("2026-12-02", 500),
+    ];
+
+    private static readonly IReadOnlyList<CommittedItem> DecemberCommitted =
+    [
+        Committed("2026-12-15", ExpenseKind.Recurring, 5000, 2500),
+        Committed("2026-12-10", ExpenseKind.Installment, 1000, 500), // overdue, pinned to today
+        Committed("2027-01-15", ExpenseKind.Recurring, 5000, 2500), // next month: never counted
+    ];
+
+    [Test]
+    public async Task Forecast_adds_what_is_committed_and_the_usual_one_offs_still_ahead()
+    {
+        var pace = InsightsBuilder.Build(ForecastHistory, Month("2026-12"), ReportPerspective.Household, Ana,
+            new DateOnly(2026, 12, 10), DecemberCommitted).Pace!;
+
+        // 500 so far + 5000 + 1000 committed + 2000 of usual one-offs after day 10 (recurring left out of the usual).
+        await Assert.That(pace.ForecastCents).IsEqualTo(8500);
+        await Assert.That(pace.Forecast![8]).IsNull();
+        await Assert.That(pace.Forecast[9]).IsEqualTo(1500); // today: actual plus the installment due today
+        await Assert.That(pace.Forecast[14]).IsEqualTo(6500);
+    }
+
+    [Test]
+    public async Task Forecast_for_me_counts_my_share_of_what_is_committed()
+    {
+        var pace = InsightsBuilder.Build(ForecastHistory, Month("2026-12"), ReportPerspective.Me, Ana,
+            new DateOnly(2026, 12, 10), DecemberCommitted).Pace!;
+
+        await Assert.That(pace.ForecastCents).IsEqualTo(500 + 2500 + 500 + 2000);
+    }
+
+    [Test]
+    public async Task Forecast_is_only_for_the_month_in_progress_with_history()
+    {
+        var past = InsightsBuilder.Build(ForecastHistory, Month("2026-11"), ReportPerspective.Household, Ana,
+            new DateOnly(2026, 12, 10), DecemberCommitted).Pace!;
+        var noHistory = InsightsBuilder.Build([Row("2026-12-02", 500)], Month("2026-12"), ReportPerspective.Household, Ana,
+            new DateOnly(2026, 12, 10), DecemberCommitted).Pace!;
+        var notAsked = Build(ForecastHistory, "2026-12", "2026-12-10").Pace!;
+
+        await Assert.That(past.Forecast).IsNull();
+        await Assert.That(noHistory.Forecast).IsNull();
+        await Assert.That(notAsked.Forecast).IsNull();
+    }
 
     private static InsightsTotals Build(IReadOnlyList<ReportRow> rows, string month, string today) =>
         InsightsBuilder.Build(rows, Month(month), ReportPerspective.Household, Ana, DateOnly.Parse(today));

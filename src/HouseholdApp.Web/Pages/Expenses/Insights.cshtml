@@ -73,6 +73,12 @@
                     @L[diff > 0 ? "Insights.Pace.Ahead" : "Insights.Pace.Behind", index + 1, ReportCharts.Money(Math.Abs(diff)), ReportCharts.Money(pace.Average[index])]
                 </p>
             }
+            @if (pace.ForecastCents is { } forecast)
+            {
+                <p class="report-hint" id="insight-pace-forecast" style="margin:0 0 6px">
+                    @L["Insights.Pace.ForecastSummary", ReportCharts.Money(forecast), ReportCharts.Money(pace.Average[^1])]
+                </p>
+            }
             <div class="report-chart" style="height:220px" data-locale="@locale"
                  data-chart="@InsightCharts.Pace(pace, Model.Period, L).ToJson()" role="img" aria-label="@L["Insights.Pace"]"></div>
         }

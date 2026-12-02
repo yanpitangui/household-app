@@ -1465,4 +1465,31 @@
   <data name="Expenses.ImportSkippedUnsplit" xml:space="preserve">
     <value>{0} linhas sem divisão (0,00 para todos) ficam de fora: o arquivo não diz quem pagou.</value>
   </data>
+  <data name="Insights.Pace.Forecast" xml:space="preserve">
+    <value>Previsão</value>
+  </data>
+  <data name="Insights.Pace.ForecastSummary" xml:space="preserve">
+    <value>Deve fechar o mês em torno de {0} · o usual é {1}.</value>
+  </data>
+  <data name="Reports.Commitments.FreeFrom" xml:space="preserve">
+    <value>Sem parcelas</value>
+  </data>
+  <data name="Reports.Commitments.Payoff" xml:space="preserve">
+    <value>Fim das parcelas</value>
+  </data>
+  <data name="Reports.Commitments.PayoffEnds" xml:space="preserve">
+    <value>{0} termina · −{1}/mês a partir de {2}</value>
+  </data>
+  <data name="Reports.Commitments.FixedVsVariable" xml:space="preserve">
+    <value>Fixo x variável</value>
+  </data>
+  <data name="Reports.Commitments.FixedPercent" xml:space="preserve">
+    <value>{0}% fixo</value>
+  </data>
+  <data name="Reports.Commitments.FixedSummary" xml:space="preserve">
+    <value>Em {0}, {1}% foi fixo: {2} de {3}.</value>
+  </data>
+  <data name="Reports.Commitments.FixedVsVariableHint" xml:space="preserve">
+    <value>Fixo são despesas recorrentes e parcelas, que se repetem sozinhas. Contas lançadas à mão contam como avulsas. Toque num mês para ver as despesas por tipo.</value>
+  </data>
 </root>

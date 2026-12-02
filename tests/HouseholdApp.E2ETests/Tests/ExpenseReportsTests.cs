@@ -88,6 +88,9 @@ public class ExpenseReportsTests(PlaywrightFixture pw)
         var plans = page.Locator("#commitment-plans");
         await Assert.That(await plans.InnerTextAsync()).Contains("Sofa").And.Contains("1/4").And.Contains("R$ 300.00 left");
         await Assert.That(await page.Locator("#commitments-next12").InnerTextAsync()).Contains("300.00");
+        await Assert.That(await page.Locator("#commitments-payoff").InnerTextAsync()).Contains("Sofa ends");
+        await Assert.That(await page.Locator("#commitments-free-from").IsVisibleAsync()).IsTrue();
+        await Assert.That(await page.Locator("#commitments-kinds").IsVisibleAsync()).IsTrue();
 
         if (Environment.GetEnvironmentVariable("E2E_SCREENSHOT_DIR") is { Length: > 0 } dir)
         {

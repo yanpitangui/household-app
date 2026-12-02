@@ -114,6 +114,7 @@ public sealed class ExpenseReportServiceTests(PostgresFixture db)
         session.Events.StartStream(elsewhere.Id, elsewhere.DomainEvents.ToArray());
         await session.SaveChangesAsync();
         await Commands(session).DeleteExpenseGroupAsync(household, gone);
+        await RecordAsync(Commands(session), household, home, "Mercado", "2026-11-02", 300, 300);
 
         await using var qs = Store.QuerySession();
         var report = await Sut(qs).GetCommitmentsAsync(household, Ana, ReportPerspective.Household);
@@ -127,6 +128,41 @@ public sealed class ExpenseReportServiceTests(PostgresFixture db)
         await Assert.That(report.Recurring.Single().Description).IsEqualTo("Aluguel");
         await Assert.That(report.MonthlyFixedCents).IsEqualTo(200000 + 10000);
         await Assert.That(mine.NextTwelveMonthsCents).IsEqualTo(report.NextTwelveMonthsCents / 2);
+
+        // Installments from Dec 20 to Mar 20: the cost steps down to zero in April.
+        await Assert.That(report.Payoff.Steps.Select(s => s.Cents)).IsEquivalentTo(
+            [0L, 10000L, 10000L, 10000L, 10000L, 0L], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(report.Payoff.FreeFrom).IsEqualTo(new DateOnly(2027, 4, 1));
+        await Assert.That(mine.Payoff.Milestones.Single().DropCents).IsEqualTo(5000);
+        await Assert.That(report.KindHistory[^1]).IsEqualTo(new KindMonth(new DateOnly(2026, 11, 1), 600, 0, 0));
+    }
+
+    [Test]
+    public async Task Insights_forecast_the_month_in_progress_with_what_templates_will_create()
+    {
+        var household = Guid.NewGuid();
+        var home = Guid.NewGuid();
+        await ExpenseTestData.SeedGroupAsync(Store, household, home, "Home");
+        var today = DateOnly.FromDateTime(Now.UtcDateTime);
+        await using var session = Store.LightweightSession();
+
+        // Netflix fires on Nov 23, after today (Nov 20).
+        var netflix = RecurringExpense.Create(household, home, "Netflix", [new FundingSource(Ana, 5590)], [new Allocation(Ana, 5590)],
+            new RecurrenceSchedule(RecurrenceFrequency.Monthly, today.AddDays(3), new TimeOnly(12, 0)), TimeZoneInfo.Utc,
+            catchUp: false, Now, Ana);
+        session.Events.StartStream(netflix.Id, netflix.DomainEvents.ToArray());
+        await session.SaveChangesAsync();
+        var commands = Commands(session);
+        await RecordAsync(commands, household, home, "Late October", "2026-10-25", 400, 0);
+        await RecordAsync(commands, household, home, "Dinner", "2026-11-02", 500, 500);
+
+        await using var qs = Store.QuerySession();
+        var current = await Sut(qs).GetInsightsAsync(household, Ana, Nov, ReportPerspective.Household);
+        var past = await Sut(qs).GetInsightsAsync(household, Ana, Nov.Previous, ReportPerspective.Household);
+
+        // 1000 so far + Netflix 5590 + October's 400 of one-offs after day 20.
+        await Assert.That(current.Totals.Pace!.ForecastCents).IsEqualTo(1000 + 5590 + 400);
+        await Assert.That(past.Totals.Pace!.Forecast).IsNull();
     }
 
     [Test]

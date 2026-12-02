@@ -38,27 +38,38 @@ public static class InsightCharts
     {
         var actualName = l["Insights.Pace.ThisMonth"].Value;
         var averageName = l["Insights.Pace.Average", pace.ComparisonMonths].Value;
+        var forecastName = l["Insights.Pace.Forecast"].Value;
         var days = pace.Average.Count;
         var labels = Enumerable.Range(1, days).Select(d => d.ToString(CultureInfo.CurrentCulture)).ToList();
+        var series = new List<object>
+        {
+            new { name = averageName, type = "line", symbol = "none", lineStyle = new { color = Neutral, width = 2, type = "dashed" }, itemStyle = new { color = Neutral }, data = pace.Average.Select(c => c / 100m).ToList() },
+            new { name = actualName, type = "line", symbol = "none", lineStyle = new { color = Palette[0], width = 2 }, itemStyle = new { color = Palette[0] }, areaStyle = new { color = Palette[0], opacity = 0.12 }, data = pace.Actual.Select(c => c is { } v ? v / 100m : (decimal?)null).ToList() },
+        };
+        string Day(int d) => month.Start.AddDays(d).ToString("d MMM", CultureInfo.CurrentCulture);
+        var tooltips = new List<IReadOnlyList<string>>
+        {
+            pace.Average.Select((c, d) => $"{Day(d)} · {averageName}: {ReportCharts.Money(c)}").ToList(),
+            pace.Actual.Select((c, d) => c is { } v ? $"{actualName}: {ReportCharts.Money(v)}" : "").ToList(),
+        };
+        var legend = new List<string> { actualName, averageName };
+        if (pace.Forecast is { } forecast)
+        {
+            // Same hue as this month, dotted: it continues the actual line from today.
+            series.Add(new { name = forecastName, type = "line", symbol = "none", lineStyle = new { color = Palette[0], width = 2, type = "dotted" }, itemStyle = new { color = Palette[0] }, data = forecast.Select(c => c is { } v ? v / 100m : (decimal?)null).ToList() });
+            tooltips.Add(forecast.Select(c => c is { } v ? $"{forecastName}: {ReportCharts.Money(v)}" : "").ToList());
+            legend.Add(forecastName);
+        }
         var option = new
         {
             grid = new { left = 8, right = 8, top = 36, bottom = 4, containLabel = true },
-            legend = new { top = 0, left = 0, data = new[] { actualName, averageName } },
+            legend = new { top = 0, left = 0, data = legend },
             tooltip = new { trigger = "axis" },
             xAxis = new { type = "category", data = labels, boundaryGap = false },
             yAxis = new { type = "value" },
-            series = new object[]
-            {
-                new { name = averageName, type = "line", symbol = "none", lineStyle = new { color = Neutral, width = 2, type = "dashed" }, itemStyle = new { color = Neutral }, data = pace.Average.Select(c => c / 100m).ToList() },
-                new { name = actualName, type = "line", symbol = "none", lineStyle = new { color = Palette[0], width = 2 }, itemStyle = new { color = Palette[0] }, areaStyle = new { color = Palette[0], opacity = 0.12 }, data = pace.Actual.Select(c => c is { } v ? v / 100m : (decimal?)null).ToList() },
-            },
+            series,
         };
-        string Day(int d) => month.Start.AddDays(d).ToString("d MMM", CultureInfo.CurrentCulture);
-        return new ChartSpec(option,
-        [
-            pace.Average.Select((c, d) => $"{Day(d)} · {averageName}: {ReportCharts.Money(c)}").ToList(),
-            pace.Actual.Select((c, d) => c is { } v ? $"{actualName}: {ReportCharts.Money(v)}" : "").ToList(),
-        ], MoneyAxis: true);
+        return new ChartSpec(option, tooltips, MoneyAxis: true);
     }
 
     public static ChartSpec OverTime(

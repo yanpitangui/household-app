@@ -86,13 +86,21 @@ public sealed class ExpenseReportService(
 
         var settlements = await ReportQueries.SettlementsAsync(querySession, householdId, groups, ct);
 
+        // Only the month in progress gets a forecast, so only it reads what plans and templates will create.
+        IReadOnlyList<CommittedItem>? committed = null;
+        if (period.Granularity == ReportGranularity.Month && period.Contains(today))
+        {
+            var sources = await LoadCommitmentSourcesAsync(householdId, groups, ct);
+            committed = await ProjectAsync(householdId, sources, viewerId, today, period.End, ct);
+        }
+
         var flows = MoreInsights.Flows(rows, period);
         var memberIds = flows.Select(f => f.PayerId)
             .Concat(settlements.SelectMany(s => new[] { s.PayerId, s.RecipientId })).Append(viewerId).Distinct();
         var names = (await userQuery.GetByIdsAsync(memberIds, ct)).ToDictionary(p => p.Id, p => p.DisplayName);
 
         return new InsightsReport(
-            InsightsBuilder.Build(rows, period, perspective, viewerId, today),
+            InsightsBuilder.Build(rows, period, perspective, viewerId, today, committed),
             await LoadCategoriesAsync(householdId, ct),
             MoreInsights.Ytd(counted, period, today),
             MoreInsights.PriceTrends(counted, period),
@@ -145,38 +153,14 @@ public sealed class ExpenseReportService(
     {
         var groups = await ActiveGroupsAsync(householdId, ct);
         var today = await householdClock.TodayAsync(householdId, ct);
-        var zone = await householdClock.ZoneAsync(householdId, ct);
         var firstMonth = new DateOnly(today.Year, today.Month, 1);
         var until = firstMonth.AddMonths(MonthsAhead);
         bool Me(ReportPerspective p) => p == ReportPerspective.Me;
         long Pick(long total, long share) => Me(perspective) ? share : total;
 
-        var plans = (await querySession.Query<InstallmentPlanDocument>()
-                .Where(p => p.HouseholdId == householdId && p.Status == InstallmentPlanStatus.Active)
-                .ToListAsync(ct))
-            .Where(p => groups.ContainsKey(p.ExpenseGroupId)).ToList();
-        var planIds = plans.Select(p => p.Id).ToList();
-        var installments = planIds.Count == 0
-            ? []
-            : await querySession.Query<ExpenseReadModel>()
-                .Where(e => e.InstallmentPlanId != null && e.InstallmentPlanId.Value.IsOneOf(planIds))
-                .ToListAsync(ct);
-        var summaries = plans.ToDictionary(
-            p => p.Id, p => InstallmentPlanSummaries.Build(p, installments.Where(e => e.InstallmentPlanId == p.Id).ToList()));
-
-        var templates = (await querySession.Query<RecurringExpenseDocument>()
-                .Where(t => t.HouseholdId == householdId && t.Status != RecurringExpenseStatus.Ended)
-                .ToListAsync(ct))
-            .Where(t => groups.ContainsKey(t.ExpenseGroupId)).ToList();
-
-        // Created means any expense for the number exists, voided ones included: the sweep never recreates those.
-        var items = CommitmentProjector.Project(
-            plans.Select(p => (p, (IReadOnlySet<int>)summaries[p.Id].Slots
-                .Where(s => s.Status != InstallmentSlotStatus.Upcoming).Select(s => s.Number).ToHashSet())).ToList(),
-            templates.Where(t => t.Status == RecurringExpenseStatus.Active)
-                .Select(t => new CommitmentTemplate(t.Id, t.Description, t.Schedule, t.FundingSources.Sum(f => f.Cents), t.Allocations))
-                .ToList(),
-            time.GetUtcNow(), today, until, zone, viewerId)
+        var sources = await LoadCommitmentSourcesAsync(householdId, groups, ct);
+        var (plans, summaries, templates) = sources;
+        var items = (await ProjectAsync(householdId, sources, viewerId, today, until, ct))
             .Where(i => Pick(i.TotalCents, i.ViewerShareCents) > 0)
             .ToList();
 
@@ -223,7 +207,66 @@ public sealed class ExpenseReportService(
             .ToList();
 
         var monthlyFixed = recurringRows.Where(r => !r.IsPaused).Sum(r => r.MonthlyCents) + planRows.Sum(r => r.NextCents);
-        return new CommitmentsReport(perspective, monthlyFixed, months, planRows, recurringRows);
+
+        var payoff = PayoffBuilder.Build(
+            plans.SelectMany(p =>
+            {
+                var terms = p.ToTerms();
+                return summaries[p.Id].Slots
+                    .Where(s => s.Status == InstallmentSlotStatus.Upcoming)
+                    .Select(s => new PayoffSlot(p.Id, p.Description, s.DueDate, Pick(s.Cents,
+                        terms.Allocations(p.Segments, s.Number).FirstOrDefault(a => a.UserId == viewerId)?.Cents ?? 0)));
+            }).ToList(),
+            today);
+
+        var (historyFrom, historyTo) = KindHistoryBuilder.Window(today);
+        var history = KindHistoryBuilder.Build(
+            await LoadRowsAsync(householdId, groups, historyFrom, historyTo, ct), perspective, viewerId, today);
+
+        return new CommitmentsReport(perspective, monthlyFixed, months, planRows, recurringRows, payoff, history);
+    }
+
+    private sealed record CommitmentSources(
+        List<InstallmentPlanDocument> Plans,
+        Dictionary<Guid, InstallmentPlanSummary> Summaries,
+        List<RecurringExpenseDocument> Templates);
+
+    // Active plans with their slots and templates not ended, of live groups.
+    private async Task<CommitmentSources> LoadCommitmentSourcesAsync(
+        Guid householdId, Dictionary<Guid, ExpenseGroupDocument> groups, CancellationToken ct)
+    {
+        var plans = (await querySession.Query<InstallmentPlanDocument>()
+                .Where(p => p.HouseholdId == householdId && p.Status == InstallmentPlanStatus.Active)
+                .ToListAsync(ct))
+            .Where(p => groups.ContainsKey(p.ExpenseGroupId)).ToList();
+        var planIds = plans.Select(p => p.Id).ToList();
+        var installments = planIds.Count == 0
+            ? []
+            : await querySession.Query<ExpenseReadModel>()
+                .Where(e => e.InstallmentPlanId != null && e.InstallmentPlanId.Value.IsOneOf(planIds))
+                .ToListAsync(ct);
+        var summaries = plans.ToDictionary(
+            p => p.Id, p => InstallmentPlanSummaries.Build(p, installments.Where(e => e.InstallmentPlanId == p.Id).ToList()));
+
+        var templates = (await querySession.Query<RecurringExpenseDocument>()
+                .Where(t => t.HouseholdId == householdId && t.Status != RecurringExpenseStatus.Ended)
+                .ToListAsync(ct))
+            .Where(t => groups.ContainsKey(t.ExpenseGroupId)).ToList();
+        return new CommitmentSources(plans, summaries, templates);
+    }
+
+    // Created means any expense for the number exists, voided ones included: the sweep never recreates those.
+    private async Task<IReadOnlyList<CommittedItem>> ProjectAsync(
+        Guid householdId, CommitmentSources sources, Guid viewerId, DateOnly today, DateOnly until, CancellationToken ct)
+    {
+        var zone = await householdClock.ZoneAsync(householdId, ct);
+        return CommitmentProjector.Project(
+            sources.Plans.Select(p => (p, (IReadOnlySet<int>)sources.Summaries[p.Id].Slots
+                .Where(s => s.Status != InstallmentSlotStatus.Upcoming).Select(s => s.Number).ToHashSet())).ToList(),
+            sources.Templates.Where(t => t.Status == RecurringExpenseStatus.Active)
+                .Select(t => new CommitmentTemplate(t.Id, t.Description, t.Schedule, t.FundingSources.Sum(f => f.Cents), t.Allocations))
+                .ToList(),
+            time.GetUtcNow(), today, until, zone, viewerId);
     }
 
     private Task<Dictionary<Guid, ExpenseGroupDocument>> ActiveGroupsAsync(Guid householdId, CancellationToken ct) =>

@@ -1465,4 +1465,31 @@
   <data name="Expenses.ImportSkippedUnsplit" xml:space="preserve">
     <value>{0} rows not split between anyone (0.00 for everyone) are left out: the file cannot say who paid them.</value>
   </data>
+  <data name="Insights.Pace.Forecast" xml:space="preserve">
+    <value>Forecast</value>
+  </data>
+  <data name="Insights.Pace.ForecastSummary" xml:space="preserve">
+    <value>On track to end around {0} · usual {1}.</value>
+  </data>
+  <data name="Reports.Commitments.FreeFrom" xml:space="preserve">
+    <value>Installment-free</value>
+  </data>
+  <data name="Reports.Commitments.Payoff" xml:space="preserve">
+    <value>Installment payoff</value>
+  </data>
+  <data name="Reports.Commitments.PayoffEnds" xml:space="preserve">
+    <value>{0} ends · −{1}/mo from {2}</value>
+  </data>
+  <data name="Reports.Commitments.FixedVsVariable" xml:space="preserve">
+    <value>Fixed vs variable</value>
+  </data>
+  <data name="Reports.Commitments.FixedPercent" xml:space="preserve">
+    <value>{0}% fixed</value>
+  </data>
+  <data name="Reports.Commitments.FixedSummary" xml:space="preserve">
+    <value>In {0}, {1}% was fixed: {2} of {3}.</value>
+  </data>
+  <data name="Reports.Commitments.FixedVsVariableHint" xml:space="preserve">
+    <value>Fixed means recurring expenses and installments, which repeat on their own. Bills typed in by hand count as one-off. Tap a month to see its expenses by type.</value>
+  </data>
 </root>

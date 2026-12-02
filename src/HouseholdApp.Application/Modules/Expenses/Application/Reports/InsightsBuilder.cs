@@ -4,9 +4,14 @@ namespace HouseholdApp.Application.Modules.Expenses.Application.Reports;
 
 /// <summary>
 /// The selected month's running total by day against the average month before it. Actual is null for days still
-/// ahead; Average is the mean running total of the comparison months on the same day.
+/// ahead; Average is the mean running total of the comparison months on the same day. Forecast is set for the month
+/// in progress only: null before today, then today's total plus what is committed and the usual one-off spending.
 /// </summary>
-public sealed record PaceSeries(IReadOnlyList<long?> Actual, IReadOnlyList<long> Average, int ComparisonMonths);
+public sealed record PaceSeries(
+    IReadOnlyList<long?> Actual, IReadOnlyList<long> Average, int ComparisonMonths, IReadOnlyList<long?>? Forecast = null)
+{
+    public long? ForecastCents => Forecast?[^1];
+}
 
 /// <summary>A category spending well above or below its usual; AverageCents is scaled to the part of the period elapsed.</summary>
 public sealed record UnusualCategory(Guid CategoryId, long Cents, long AverageCents)
@@ -52,8 +57,13 @@ public static class InsightsBuilder
     public const decimal UnusualMinShare = 0.25m;
     public const long NewCategoryMinCents = 10000;
 
+    /// <param name="committed">
+    /// What recurring templates and installment plans will create from today to the period's end; the forecast is
+    /// built only when it is given.
+    /// </param>
     public static InsightsTotals Build(
-        IReadOnlyList<ReportRow> rows, ReportPeriod period, ReportPerspective perspective, Guid viewerId, DateOnly today)
+        IReadOnlyList<ReportRow> rows, ReportPeriod period, ReportPerspective perspective, Guid viewerId, DateOnly today,
+        IReadOnlyList<CommittedItem>? committed = null)
     {
         var counted = rows
             .Select(r => (Row: r, Cents: ReportBuilder.Amount(r, perspective, viewerId)))
@@ -65,7 +75,10 @@ public static class InsightsBuilder
 
         return new InsightsTotals(
             period, perspective,
-            period.Granularity == ReportGranularity.Month ? Pace(counted, period, today, historyStart) : null,
+            period.Granularity == ReportGranularity.Month
+                ? Pace(counted, period, today, historyStart, committed,
+                    i => perspective == ReportPerspective.Household ? i.TotalCents : i.ViewerShareCents)
+                : null,
             Unusual(counted, period, today, historyStart),
             OverTime(counted, period),
             Top(inPeriod),
@@ -74,32 +87,48 @@ public static class InsightsBuilder
     }
 
     private static PaceSeries Pace(
-        List<(ReportRow Row, long Cents)> counted, ReportPeriod month, DateOnly today, DateOnly historyStart)
+        List<(ReportRow Row, long Cents)> counted, ReportPeriod month, DateOnly today, DateOnly historyStart,
+        IReadOnlyList<CommittedItem>? committed, Func<CommittedItem, long> pick)
     {
         var days = month.End.DayNumber - month.Start.DayNumber;
-        long[] Running(ReportPeriod m)
+        long[] Running(ReportPeriod m, bool oneOffOnly = false)
         {
             var perDay = new long[days];
-            foreach (var (row, cents) in counted.Where(x => m.Contains(x.Row.Date)))
+            foreach (var (row, cents) in counted.Where(x => m.Contains(x.Row.Date) && (!oneOffOnly || x.Row.Kind == ExpenseKind.OneOff)))
                 // A longer comparison month's last days land on this month's last day.
                 perDay[Math.Min(row.Date.DayNumber - m.Start.DayNumber, days - 1)] += cents;
             for (var d = 1; d < days; d++) perDay[d] += perDay[d - 1];
             return perDay;
         }
+        List<long> Mean(IReadOnlyList<long[]> series) => Enumerable.Range(0, days)
+            .Select(d => series.Count == 0 ? 0 : series.Sum(c => c[d]) / series.Count)
+            .ToList();
 
-        var comparison = Enumerable.Range(1, ComparisonPeriods)
+        var comparisonMonths = Enumerable.Range(1, ComparisonPeriods)
             .Select(i => month.Shift(-i))
             .Where(m => m.End > historyStart)
-            .Select(Running)
             .ToList();
-        var average = Enumerable.Range(0, days)
-            .Select(d => comparison.Count == 0 ? 0 : comparison.Sum(c => c[d]) / comparison.Count)
-            .ToList();
+        var average = Mean(comparisonMonths.Select(m => Running(m)).ToList());
 
         var actual = Running(month);
         var lastDay = today < month.Start ? -1 : Math.Min(today.DayNumber - month.Start.DayNumber, days - 1);
+
+        IReadOnlyList<long?>? forecast = null;
+        if (committed is not null && month.Contains(today) && comparisonMonths.Count > 0)
+        {
+            // Recurring and installment spending is already in the committed items, so the usual pace adds one-offs only.
+            var oneOff = Mean(comparisonMonths.Select(m => Running(m, oneOffOnly: true)).ToList());
+            var ahead = new long[days];
+            foreach (var item in committed.Where(i => i.Date >= today && month.Contains(i.Date)))
+                ahead[item.Date.DayNumber - month.Start.DayNumber] += pick(item);
+            for (var d = 1; d < days; d++) ahead[d] += ahead[d - 1];
+            forecast = Enumerable.Range(0, days)
+                .Select(d => d < lastDay ? (long?)null : actual[lastDay] + ahead[d] + oneOff[d] - oneOff[lastDay])
+                .ToList();
+        }
+
         return new PaceSeries(
-            actual.Select((c, d) => d <= lastDay ? c : (long?)null).ToList(), average, comparison.Count);
+            actual.Select((c, d) => d <= lastDay ? c : (long?)null).ToList(), average, comparisonMonths.Count, forecast);
     }
 
     private static IReadOnlyList<UnusualCategory> Unusual(

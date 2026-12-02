@@ -207,6 +207,71 @@ public static class ReportCharts
             MoneyAxis: true);
     }
 
+    /// <summary>The monthly installment cost stepping down until the last plan ends.</summary>
+    public static ChartSpec Payoff(Payoff payoff, IStringLocalizer l)
+    {
+        var name = l["Reports.Kind.Installment"].Value;
+        var steps = payoff.Steps;
+        string Month(DateOnly m) => m.ToString("MMM yy", CultureInfo.CurrentCulture).Replace(".", "");
+        var option = new
+        {
+            grid = new { left = 8, right = 8, top = 12, bottom = 4, containLabel = true },
+            tooltip = new { trigger = "axis" },
+            xAxis = new { type = "category", data = steps.Select(s => Month(s.Month)).ToList() },
+            yAxis = new { type = "value" },
+            series = new[]
+            {
+                new { name, type = "line", step = "end", symbol = "none", lineStyle = new { color = Blue, width = 2 }, itemStyle = new { color = Blue }, areaStyle = new { color = Blue, opacity = 0.12 }, data = steps.Select(s => s.Cents / 100m).ToList() },
+            },
+        };
+        return new ChartSpec(
+            option,
+            [steps.Select(s => $"{s.Month.ToString("Y", CultureInfo.CurrentCulture)} · {name}: {Money(s.Cents)}").ToList()],
+            MoneyAxis: true);
+    }
+
+    /// <summary>Each month split into recurring, installments and one-off; a bar opens that month's report.</summary>
+    public static ChartSpec FixedVsVariable(IReadOnlyList<KindMonth> months, IStringLocalizer l, Func<DateOnly, string> monthLink)
+    {
+        var recurring = l["Reports.Kind.Recurring"].Value;
+        var installments = l["Reports.Kind.Installment"].Value;
+        var oneOff = l["Reports.Kind.OneOff"].Value;
+        string Month(DateOnly m) => m.ToString("MMM yy", CultureInfo.CurrentCulture).Replace(".", "");
+        string Header(KindMonth m) =>
+            m.FixedPercent is { } p
+                ? $"{m.Month.ToString("Y", CultureInfo.CurrentCulture)} · {l["Reports.Commitments.FixedPercent", p]}"
+                : m.Month.ToString("Y", CultureInfo.CurrentCulture);
+        object Bar(string name, string color, Func<KindMonth, long> cents, bool top) => new
+        {
+            name, type = "bar", stack = "total", barMaxWidth = 28, cursor = "pointer",
+            itemStyle = new { color, borderColor = "#18130f", borderWidth = 1, borderRadius = top ? new[] { 4, 4, 0, 0 } : new[] { 0, 0, 0, 0 } },
+            data = months.Select(m => cents(m) == 0 ? (decimal?)null : cents(m) / 100m).ToList(),
+        };
+        var option = new
+        {
+            grid = new { left = 8, right = 8, top = 36, bottom = 4, containLabel = true },
+            legend = new { top = 0, left = 0, data = new[] { recurring, installments, oneOff } },
+            tooltip = new { trigger = "axis", axisPointer = new { type = "shadow" } },
+            xAxis = new { type = "category", data = months.Select(m => Month(m.Month)).ToList() },
+            yAxis = new { type = "value" },
+            series = new[]
+            {
+                Bar(recurring, Orange, m => m.RecurringCents, top: false),
+                Bar(installments, Blue, m => m.InstallmentCents, top: false),
+                Bar(oneOff, PriorYear, m => m.OneOffCents, top: true),
+            },
+        };
+        return new ChartSpec(
+            option,
+            [
+                months.Select(m => $"{Header(m)} · {recurring}: {Money(m.RecurringCents)}").ToList(),
+                months.Select(m => $"{installments}: {Money(m.InstallmentCents)}").ToList(),
+                months.Select(m => $"{oneOff}: {Money(m.OneOffCents)}").ToList(),
+            ],
+            Clicks: months.Select(m => (string?)monthLink(m.Month)).ToList(),
+            MoneyAxis: true);
+    }
+
     public static string KindLabel(ExpenseKind kind, IStringLocalizer l) => kind switch
     {
         ExpenseKind.Recurring => "🔁 " + l["Reports.Kind.Recurring"].Value,

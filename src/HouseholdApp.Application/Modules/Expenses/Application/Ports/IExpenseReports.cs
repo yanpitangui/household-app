@@ -65,7 +65,9 @@ public sealed record CommitmentsReport(
     long MonthlyFixedCents,
     IReadOnlyList<CommitmentMonth> Months,
     IReadOnlyList<PlanProgress> Plans,
-    IReadOnlyList<RecurringCost> Recurring)
+    IReadOnlyList<RecurringCost> Recurring,
+    Payoff Payoff,
+    IReadOnlyList<KindMonth> KindHistory)
 {
     public long NextTwelveMonthsCents => Months.Sum(m => m.TotalCents);
     public long YearlyRecurringCents => Recurring.Where(r => !r.IsPaused).Sum(r => r.YearlyCents);

@@ -53,6 +53,13 @@
         <div class="report-tile-label">@L["Reports.Commitments.Next12"]</div>
         <div class="report-tile-value" id="commitments-next12">@ReportCharts.Money(r.NextTwelveMonthsCents)</div>
     </div>
+    @if (r.Payoff.FreeFrom is { } freeFrom)
+    {
+        <div class="report-tile">
+            <div class="report-tile-label">@L["Reports.Commitments.FreeFrom"]</div>
+            <div class="report-tile-value" id="commitments-free-from">@freeFrom.ToString("MMM yyyy", CultureInfo.CurrentCulture)</div>
+        </div>
+    }
 </div>
 
 <section class="app-card report-card" aria-labelledby="commitments-chart-title">
@@ -70,6 +77,41 @@
         </ul>
     }
 </section>
+
+@if (r.Payoff.Steps.Count > 0)
+{
+    <section class="app-card report-card" aria-labelledby="commitments-payoff-title" id="commitments-payoff">
+        <h2 class="report-card-title" id="commitments-payoff-title">@L["Reports.Commitments.Payoff"]</h2>
+        <div class="report-chart" style="height:220px" data-locale="@locale"
+             data-chart="@ReportCharts.Payoff(r.Payoff, L).ToJson()" role="img" aria-label="@L["Reports.Commitments.Payoff"]"></div>
+        <ul class="commitment-milestones">
+            @foreach (var m in r.Payoff.Milestones)
+            {
+                <li>@L["Reports.Commitments.PayoffEnds", m.Description, ReportCharts.Money(m.DropCents), m.Month.ToString("MMM yyyy", CultureInfo.CurrentCulture)]</li>
+            }
+        </ul>
+    </section>
+}
+
+@if (r.KindHistory.Any(m => m.TotalCents > 0))
+{
+    <section class="app-card report-card" aria-labelledby="commitments-kinds-title" id="commitments-kinds">
+        <h2 class="report-card-title" id="commitments-kinds-title">@L["Reports.Commitments.FixedVsVariable"]</h2>
+        @if (r.KindHistory[^2] is { FixedPercent: { } lastPercent } last)
+        {
+            <p class="report-hint" id="commitments-kinds-summary" style="margin:0 0 6px">
+                @L["Reports.Commitments.FixedSummary", last.Month.ToString("MMMM", CultureInfo.CurrentCulture), lastPercent, ReportCharts.Money(last.FixedCents), ReportCharts.Money(last.TotalCents)]
+            </p>
+        }
+        <p class="report-hint" style="margin:0 0 6px">@L["Reports.Commitments.FixedVsVariableHint"]</p>
+        <div class="report-chart" style="height:260px" data-locale="@locale"
+             data-chart="@ReportCharts.FixedVsVariable(r.KindHistory, L, m => Url.Page("Reports", new { householdId = Model.HouseholdId, g = "month", p = ReportPeriod.Containing(ReportGranularity.Month, m).Key, v = ReportQuery.Key(Model.Perspective) })!).ToJson()"
+             role="img" aria-label="@L["Reports.Commitments.FixedVsVariable"]"></div>
+        <ul class="report-table visually-hidden">
+            @foreach (var m in r.KindHistory) { <li>@m.Month.ToString("Y", CultureInfo.CurrentCulture): @ReportCharts.Money(m.FixedCents) / @ReportCharts.Money(m.TotalCents)</li> }
+        </ul>
+    </section>
+}
 
 <section class="app-card report-card" aria-labelledby="commitments-plans-title">
     <h2 class="report-card-title" id="commitments-plans-title">@L["Reports.Commitments.Plans"] <span class="report-hint">· @r.Plans.Count</span></h2>

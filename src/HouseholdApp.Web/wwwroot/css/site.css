@@ -2477,6 +2477,8 @@ a.activity-chip:hover { color: var(--text-primary); border-color: rgba(184,168,1
 .commitment-list { list-style: none; padding: 0; margin: 0; }
 .commitment-list li { border-bottom: 1px solid var(--border-color); }
 .commitment-list li:last-child { border-bottom: none; }
+.commitment-milestones { list-style: none; padding: 0; margin: 8px 0 0; font-size: 13px; color: var(--text-secondary); }
+.commitment-milestones li { padding: 4px 0; }
 .commitment-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; color: var(--text-primary); text-decoration: none; }
 .commitment-row:hover { color: var(--text-primary); }
 .commitment-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
