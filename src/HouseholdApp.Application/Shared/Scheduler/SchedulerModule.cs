@@ -21,6 +21,9 @@ public static class SchedulerModule
         {
             var builder = new NpgsqlDataSourceBuilder(connectionString);
             builder.ConnectionStringBuilder.ApplicationName = "household-app-scheduler";
+            // Polls and check-ins come every few seconds, so a floor of warm connections lets them reuse one instead of
+            // reconnecting each time the pool prunes an idle one.
+            builder.ConnectionStringBuilder.MinPoolSize = 2;
             // Every node checks in and polls for due triggers every few seconds; leaving those commands out of tracing
             // keeps them from burying the app's own spans. Job runs are traced through Quartz's own activity source.
             builder.ConfigureTracing(tracing => tracing

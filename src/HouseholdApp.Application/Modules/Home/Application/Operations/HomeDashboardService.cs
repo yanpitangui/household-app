@@ -10,23 +10,27 @@ namespace HouseholdApp.Application.Modules.Home.Application.Operations;
 internal sealed class HomeDashboardService(
     IListQueries lists,
     ITaskQueries tasks,
-    IExpenseQueries expenses,
-    IExpenseReports reports,
+    IExpenseHomeSummary expenses,
     IHouseholdClock clock) : IHomeDashboard
 {
     public async Task<HomeDashboard> GetAsync(Guid householdId, Guid viewerId, CancellationToken ct = default)
     {
         var today = await clock.TodayAsync(householdId, ct);
-        var pending = (await lists.ListAsync(householdId, ct)).Sum(l => l.TotalItems - l.CompletedItems);
-        var open = await tasks.ListAsync(householdId, includeCompleted: false, ct);
-        var upcoming = await expenses.GetUpcomingAsync(householdId, null, viewerId, ct);
+
+        // Lists and tasks each open their own pooled connection, so they run alongside the expense reads.
+        var listsTask = lists.ListAsync(householdId, ct);
+        var tasksTask = tasks.ListAsync(householdId, includeCompleted: false, ct);
+        var summary = await expenses.GetAsync(householdId, viewerId, ct);
+
+        var pending = (await listsTask).Sum(l => l.TotalItems - l.CompletedItems);
+        var open = await tasksTask;
 
         return new HomeDashboard(
             today,
             (int)pending,
             HomeAgenda.Tasks(open, viewerId, today),
-            await expenses.GetBalancesAsync(householdId, viewerId, ct: ct),
-            HomeAgenda.Build(open, upcoming.Items, viewerId, today),
-            await reports.GetMonthGlanceAsync(householdId, ct));
+            summary.Balances,
+            HomeAgenda.Build(open, summary.Upcoming.Items, viewerId, today),
+            summary.Month);
     }
 }

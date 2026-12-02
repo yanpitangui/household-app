@@ -40,9 +40,6 @@ public interface IExpenseReports
     /// <summary>Every expense of the period, oldest first, for a CSV download.</summary>
     Task<IReadOnlyList<ExportRow>> ExportAsync(Guid householdId, Guid viewerId, ReportPeriod period, CancellationToken ct = default);
 
-    /// <summary>The household's current month so far against the usual month on the same day, and its top category.</summary>
-    Task<MonthGlance> GetMonthGlanceAsync(Guid householdId, CancellationToken ct = default);
-
     /// <summary>What active plans and recurring templates of live groups will create over the next 12 months.</summary>
     Task<CommitmentsReport> GetCommitmentsAsync(
         Guid householdId, Guid viewerId, ReportPerspective perspective, CancellationToken ct = default);

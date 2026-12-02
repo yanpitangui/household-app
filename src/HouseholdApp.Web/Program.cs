@@ -183,7 +183,8 @@ builder.Services.AddOpenTelemetry()
             o.IncludeDistributedLevel = true;
             o.IncludeBackplane = true;
         })
-        .AddSource(QuartzInstrumentation.ActivitySourceName))
+        .AddSource(QuartzInstrumentation.ActivitySourceName)
+        .AddSource(NotificationsModule.ActivitySourceName))
     .WithMetrics(metrics => metrics
         .AddFusionCacheInstrumentation()
         .AddMeter(QuartzInstrumentation.MeterName));

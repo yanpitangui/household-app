@@ -113,18 +113,25 @@ public static class MoreInsights
             .OrderByDescending(b => b.Cents)
             .ToList();
 
+    /// <summary>The first day the balance chart needs expense rows for; earlier ones only add up to its opening balance.</summary>
+    public static DateOnly BalanceStart(ReportPeriod period) =>
+        ReportPeriod.Containing(ReportGranularity.Month, period.End.AddDays(-1)).Shift(1 - MonthsShown).Start;
+
     /// <summary>
     /// The viewer's household-wide position at the end of each of the 12 months up to the period: what they paid minus
     /// their share, plus settlements they paid minus settlements they received. Same rules as the ledger, summed over
     /// every live group, so the last point matches the balance shown on the Expenses home.
+    /// <paramref name="rows"/> hold the expenses from some day on or before <see cref="BalanceStart"/>, and
+    /// <paramref name="openingCents"/> is the viewer's net (paid minus share) from every expense before that day.
     /// </summary>
     public static IReadOnlyList<BalancePoint> Balance(
-        IReadOnlyList<ReportRow> allRows, IReadOnlyList<SettlementRow> settlements, ReportPeriod period, Guid viewerId)
+        IReadOnlyList<ReportRow> rows, long openingCents, IReadOnlyList<SettlementRow> settlements, ReportPeriod period,
+        Guid viewerId)
     {
         var lastMonth = ReportPeriod.Containing(ReportGranularity.Month, period.End.AddDays(-1));
         return Enumerable.Range(0, MonthsShown).Select(i => lastMonth.Shift(i - MonthsShown + 1)).Select(m =>
         {
-            var expenses = allRows.Where(r => r.Date < m.End).Sum(r =>
+            var expenses = openingCents + rows.Where(r => r.Date < m.End).Sum(r =>
                 r.FundingSources.Where(f => f.UserId == viewerId).Sum(f => f.Cents)
                 - r.Allocations.Where(a => a.UserId == viewerId).Sum(a => a.Cents));
             var settled = settlements.Where(s => s.Date < m.End).Sum(s =>

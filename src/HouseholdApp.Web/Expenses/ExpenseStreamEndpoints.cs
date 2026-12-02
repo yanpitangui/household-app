@@ -56,7 +56,7 @@ public static class ExpenseStreamEndpoints
                         if (page is null)
                             return await viewRender.RenderPartialAsync("~/Pages/Expenses/_GroupGone.cshtml", householdId);
 
-                        var upcomingHtml = await RenderUpcomingAsync(groupId, innerCt);
+                        var upcomingHtml = await RenderUpcomingAsync(page.Upcoming);
                         var listVm = new ExpensesListViewModel(
                             householdId, groupId, currentUser.Id, ExpenseTimeline.Merge(page.Expenses, page.Settlements),
                             page.HasOlder);
@@ -67,12 +67,13 @@ public static class ExpenseStreamEndpoints
                         return upcomingHtml + listHtml + groupBalanceHtml + groupOlderHtml;
                     }
 
-                    var home = await expenseQueries.GetExpensesHomeAsync(householdId, currentUser.Id, innerCt);
+                    var index = await expenseQueries.GetExpensesIndexAsync(householdId, currentUser.Id, innerCt);
+                    var home = index.Home;
                     var cardsHtml = await viewRender.RenderPartialAsync("~/Pages/Expenses/_GroupCards.cshtml",
                         new GroupCardsViewModel(householdId, home.Groups));
                     var balanceHtml = await viewRender.RenderPartialAsync("~/Pages/Expenses/_BalanceCard.cshtml",
                         new BalanceCardViewModel(householdId, home.Balances, OutOfBand: true));
-                    var homeUpcomingHtml = await RenderUpcomingAsync(null, innerCt);
+                    var homeUpcomingHtml = await RenderUpcomingAsync(index.Upcoming);
                     var homeListHtml = await viewRender.RenderPartialAsync("~/Pages/Expenses/_ExpensesList.cshtml",
                         new ExpensesListViewModel(
                             householdId, null, currentUser.Id,
@@ -81,10 +82,9 @@ public static class ExpenseStreamEndpoints
                     return cardsHtml + homeUpcomingHtml + homeListHtml + balanceHtml + homeOlderHtml;
                 }
 
-                async Task<string> RenderUpcomingAsync(Guid? groupId, CancellationToken innerCt) =>
+                async Task<string> RenderUpcomingAsync(UpcomingSummary upcoming) =>
                     await viewRender.RenderPartialAsync("~/Pages/Expenses/_UpcomingStrip.cshtml",
-                        new UpcomingStripViewModel(householdId, currentUser.Id,
-                            await expenseQueries.GetUpcomingAsync(householdId, groupId, currentUser.Id, innerCt)));
+                        new UpcomingStripViewModel(householdId, currentUser.Id, upcoming));
 
                 // Every push re-renders Recent, so already-loaded older pages are cleared and the button restarts
                 // from the fresh cursor; both live outside the SSE container and swap out of band.

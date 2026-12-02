@@ -75,10 +75,12 @@ public sealed class ExpenseReportService(
     {
         var groups = await ActiveGroupsAsync(householdId, ct);
         var today = await householdClock.TodayAsync(householdId, ct);
-        // Balances need the whole history; everything else reads the trend window inside it.
-        var all = await LoadRowsAsync(householdId, groups, DateOnly.MinValue, period.End, ct);
+        // The balance chart starts from the viewer's net before its first month; everything else reads the trend window.
         var (from, _) = ReportBuilder.Window(period);
-        var rows = all.Where(r => r.Date >= from).ToList();
+        var since = DateOnly.FromDayNumber(Math.Min(from.DayNumber, MoreInsights.BalanceStart(period).DayNumber));
+        var sinceRows = await LoadRowsAsync(householdId, groups, since, period.End, ct);
+        var opening = await ReportQueries.ViewerNetBeforeAsync(querySession, householdId, groups.Keys, since, viewerId, ct);
+        var rows = sinceRows.Where(r => r.Date >= from).ToList();
         var counted = rows.Select(r => (Row: r, Cents: ReportBuilder.Amount(r, perspective, viewerId))).Where(x => x.Cents > 0).ToList();
         var inPeriod = counted.Where(x => period.Contains(x.Row.Date)).ToList();
 
@@ -97,7 +99,7 @@ public sealed class ExpenseReportService(
             await RecurringChangesAsync(householdId, groups, period, ct),
             MoreInsights.Tree(inPeriod, "…"),
             flows,
-            MoreInsights.Balance(all, settlements, period, viewerId),
+            MoreInsights.Balance(sinceRows, opening, settlements, period, viewerId),
             MoreInsights.Settlements(settlements, period, viewerId),
             names);
     }
@@ -136,27 +138,6 @@ public sealed class ExpenseReportService(
                 r.Allocations.Where(a => a.UserId == viewerId).Sum(a => a.Cents),
                 string.Join(" + ", r.FundingSources.Select(f => profiles.GetValueOrDefault(f.UserId)?.DisplayName ?? "?"))))
             .ToList();
-    }
-
-    public async Task<MonthGlance> GetMonthGlanceAsync(Guid householdId, CancellationToken ct = default)
-    {
-        var today = await householdClock.TodayAsync(householdId, ct);
-        var month = ReportPeriod.Containing(ReportGranularity.Month, today);
-        var groups = await ActiveGroupsAsync(householdId, ct);
-        var rows = await LoadRowsAsync(householdId, groups, month.Shift(-InsightsBuilder.ComparisonPeriods).Start, month.End, ct);
-        var pace = InsightsBuilder.Build(rows, month, ReportPerspective.Household, Guid.Empty, today).Pace!;
-        var day = today.DayNumber - month.Start.DayNumber;
-
-        var top = rows.Where(r => month.Contains(r.Date) && r.Date <= today)
-            .GroupBy(r => r.CategoryId)
-            .Select(g => (Id: g.Key, Cents: g.Sum(r => r.TotalCents)))
-            .OrderByDescending(c => c.Cents).ThenBy(c => c.Id)
-            .FirstOrDefault();
-        var categories = top.Id is null ? [] : await LoadCategoriesAsync(householdId, ct);
-
-        return new MonthGlance(
-            month.Start, today, pace.Actual[day] ?? 0, pace.Average[day], pace.ComparisonMonths,
-            top.Id is { } id ? categories.GetValueOrDefault(id) : null, top.Cents, top.Cents > 0 && top.Id is null);
     }
 
     public async Task<CommitmentsReport> GetCommitmentsAsync(

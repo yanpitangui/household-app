@@ -28,11 +28,14 @@ public class ExpensesIndexModel(
 
     public async Task OnGetAsync()
     {
-        Home = await expenseQueries.GetExpensesHomeAsync(HouseholdId, CurrentUserId);
+        // The permission check reads Valtuutus's own store, so it runs alongside the expense reads.
+        var canManage = Guard.CanManageAsync(HouseholdId, CurrentUserId);
+        var index = await expenseQueries.GetExpensesIndexAsync(HouseholdId, CurrentUserId);
+        Home = index.Home;
         Entries = ExpenseTimeline.Merge(Home.Expenses, Home.Settlements);
-        Upcoming = await expenseQueries.GetUpcomingAsync(HouseholdId, null, CurrentUserId);
-        UncategorizedCount = await expenseQueries.CountUncategorizedAsync(HouseholdId);
-        CanManage = await Guard.CanManageAsync(HouseholdId, CurrentUserId);
+        Upcoming = index.Upcoming;
+        UncategorizedCount = index.UncategorizedCount;
+        CanManage = await canManage;
     }
 
     /// <summary>Every live group as a Splitwise CSV, plus running recurring expenses and plans, in one zip.</summary>

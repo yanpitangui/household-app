@@ -165,7 +165,7 @@ public sealed class ExpenseQueryServiceTests(PostgresFixture db)
     }
 
     [Test]
-    public async Task Group_schedule_counts_count_active_recurring_and_active_plans()
+    public async Task Group_page_counts_active_recurring_and_active_plans()
     {
         var householdId = Guid.NewGuid();
         var groupId = Guid.NewGuid();
@@ -181,7 +181,7 @@ public sealed class ExpenseQueryServiceTests(PostgresFixture db)
         await StartTemplateAsync(householdId, otherGroupId, "Hotel", new DateOnly(2026, 11, 18));
 
         await using var qs = Store.QuerySession();
-        var counts = await BuildSutAt(qs, Now).GetGroupScheduleCountsAsync(householdId, groupId);
+        var counts = (await BuildSutAt(qs, Now).GetGroupPageAsync(householdId, groupId, Guid.NewGuid()))!.Schedule;
 
         await Assert.That(counts.ActiveRecurring).IsEqualTo(1);
         await Assert.That(counts.ActivePlans).IsEqualTo(1);
@@ -316,7 +316,7 @@ public sealed class ExpenseQueryServiceTests(PostgresFixture db)
         var sc = await SeedTwoGroupsAsync();
 
         await using var qs = Store.QuerySession();
-        var home = await BuildSut(qs).GetExpensesHomeAsync(sc.HouseholdId, sc.Leo);
+        var home = (await BuildSut(qs).GetExpensesIndexAsync(sc.HouseholdId, sc.Leo)).Home;
 
         await Assert.That(home.Balances.Single().Cents).IsEqualTo(-70L);
         var trip = home.Groups.Single(g => g.Name == "Trip");
@@ -353,7 +353,7 @@ public sealed class ExpenseQueryServiceTests(PostgresFixture db)
         var sut = BuildSut(qs);
         static long Of(IEnumerable<MemberBalance> balances, Guid user) => balances.Single(b => b.UserId == user).Cents;
 
-        var forYan = await sut.GetExpensesHomeAsync(householdId, leo);
+        var forYan = (await sut.GetExpensesIndexAsync(householdId, leo)).Home;
         await Assert.That(forYan.Balances.Count).IsEqualTo(2);
         await Assert.That(Of(forYan.Balances, ana)).IsEqualTo(-300L);
         await Assert.That(Of(forYan.Balances, bia)).IsEqualTo(300L);
@@ -362,11 +362,11 @@ public sealed class ExpenseQueryServiceTests(PostgresFixture db)
         await Assert.That(forYan.Groups.Single(g => g.Name == "Home").Balances.Select(b => (b.UserId, b.Cents)))
             .IsEquivalentTo(new[] { (bia, 300L) });
 
-        var forBia = await sut.GetExpensesHomeAsync(householdId, bia);
+        var forBia = (await sut.GetExpensesIndexAsync(householdId, bia)).Home;
         await Assert.That(Of(forBia.Balances, ana)).IsEqualTo(-300L);
         await Assert.That(Of(forBia.Balances, leo)).IsEqualTo(-300L);
 
-        var forAna = await sut.GetExpensesHomeAsync(householdId, ana);
+        var forAna = (await sut.GetExpensesIndexAsync(householdId, ana)).Home;
         await Assert.That(forAna.Groups.Single(g => g.Name == "Trip").Balances.Select(b => (b.UserId, b.Cents)))
             .IsEquivalentTo(new[] { (leo, 300L), (bia, 300L) });
         await Assert.That(forAna.Groups.Single(g => g.Name == "Home").Balances).IsEmpty();
@@ -386,7 +386,7 @@ public sealed class ExpenseQueryServiceTests(PostgresFixture db)
 
         await using var qs = Store.QuerySession();
         var sut = BuildSut(qs);
-        var home = await sut.GetExpensesHomeAsync(sc.HouseholdId, sc.Leo);
+        var home = (await sut.GetExpensesIndexAsync(sc.HouseholdId, sc.Leo)).Home;
 
         await Assert.That(home.Balances.Single().Cents).IsEqualTo(30L);
         await Assert.That(home.Groups.Select(g => g.Name)).IsEquivalentTo(new[] { "Home" });
@@ -571,7 +571,7 @@ public sealed class ExpenseQueryServiceTests(PostgresFixture db)
 
         await using var qs = Store.QuerySession();
         var sut = BuildSut(qs);
-        var home = await sut.GetExpensesHomeAsync(p.HouseholdId, p.Leo);
+        var home = (await sut.GetExpensesIndexAsync(p.HouseholdId, p.Leo)).Home;
 
         await Assert.That(home.Expenses.Count + home.Settlements.Count).IsEqualTo(30);
         await Assert.That(home.HasOlder).IsTrue();
@@ -666,7 +666,7 @@ public sealed class ExpenseQueryServiceTests(PostgresFixture db)
 
         await using (var qs = Store.QuerySession())
         {
-            var home = await BuildSut(qs).GetExpensesHomeAsync(sc.HouseholdId, sc.Leo);
+            var home = (await BuildSut(qs).GetExpensesIndexAsync(sc.HouseholdId, sc.Leo)).Home;
             await Assert.That(home.Expenses.Select(e => (e.Description, e.GroupName)))
                 .IsEquivalentTo(new[] { ("Hotel", "Trip"), ("Groceries", "Home") });
         }
@@ -680,7 +680,7 @@ public sealed class ExpenseQueryServiceTests(PostgresFixture db)
         }
 
         await using var qs2 = Store.QuerySession();
-        var after = await BuildSut(qs2).GetExpensesHomeAsync(sc.HouseholdId, sc.Leo);
+        var after = (await BuildSut(qs2).GetExpensesIndexAsync(sc.HouseholdId, sc.Leo)).Home;
         await Assert.That(after.Expenses.Select(e => e.Description)).IsEquivalentTo(new[] { "Groceries" });
     }
 
@@ -700,7 +700,7 @@ public sealed class ExpenseQueryServiceTests(PostgresFixture db)
         var sut = BuildSut(qs);
 
         // 40 of the 70 owed leaves the household unsettled: no marker, so the settle is Recent.
-        var home = await sut.GetExpensesHomeAsync(sc.HouseholdId, sc.Leo);
+        var home = (await sut.GetExpensesIndexAsync(sc.HouseholdId, sc.Leo)).Home;
         await Assert.That(home.HasOlder).IsFalse();
         var payment = home.Settlements.Single();
         await Assert.That(payment.Id).IsEqualTo(leadId);
@@ -768,7 +768,7 @@ public sealed class ExpenseQueryServiceTests(PostgresFixture db)
         await AddExpenseAsync(p, "Dinner", Day0.AddDays(1), Day0.AddDays(1), 100);
         await using (var qs0 = Store.QuerySession())
         {
-            var settled = await BuildSut(qs0).GetExpensesHomeAsync(p.HouseholdId, p.Leo);
+            var settled = (await BuildSut(qs0).GetExpensesIndexAsync(p.HouseholdId, p.Leo)).Home;
             await Assert.That(settled.Balances).IsEmpty();
             await Assert.That(settled.Expenses.Select(e => e.Description)).IsEquivalentTo(new[] { "Dinner" });
             await Assert.That(settled.HasOlder).IsTrue();
@@ -784,7 +784,7 @@ public sealed class ExpenseQueryServiceTests(PostgresFixture db)
         }
 
         await using var qs = Store.QuerySession();
-        var after = await BuildSut(qs).GetExpensesHomeAsync(p.HouseholdId, p.Leo);
+        var after = (await BuildSut(qs).GetExpensesIndexAsync(p.HouseholdId, p.Leo)).Home;
 
         await Assert.That(after.Balances.Single().Cents).IsEqualTo(-50L);
         await Assert.That(after.Expenses.Select(e => e.Description)).IsEquivalentTo(new[] { "Old" });
@@ -840,7 +840,7 @@ public sealed class ExpenseQueryServiceTests(PostgresFixture db)
 
         await using var qs = Store.QuerySession();
         var sut = BuildSut(qs);
-        var home = await sut.GetExpensesHomeAsync(sc.HouseholdId, sc.Leo);
+        var home = (await sut.GetExpensesIndexAsync(sc.HouseholdId, sc.Leo)).Home;
         await Assert.That(home.Groups.Single(g => g.Id == sc.Trip).Icon).IsEqualTo("✈️");
         await Assert.That(home.Groups.Single(g => g.Id == sc.Home).Icon).IsEqualTo(GroupIcons.Default);
         await Assert.That(home.Expenses.Single(e => e.Description == "Hotel").GroupIcon).IsEqualTo("✈️");
