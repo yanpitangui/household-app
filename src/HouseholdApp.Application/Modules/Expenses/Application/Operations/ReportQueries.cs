@@ -19,17 +19,20 @@ internal static class ReportQueries
     {
         if (groups.Count == 0) return [];
         var groupIds = groups.Keys.ToList();
-        var fromAt = new DateTimeOffset(from, TimeOnly.MinValue, TimeSpan.Zero);
-        var toAt = new DateTimeOffset(to, TimeOnly.MinValue, TimeSpan.Zero);
+        var fromAt = StartOf(from);
+        var toAt = StartOf(to);
         var expenses = await session.Query<ExpenseReadModel>()
             .Where(e => e.HouseholdId == householdId && !e.IsVoided && e.ExpenseGroupId.IsOneOf(groupIds)
                 && e.Date >= fromAt && e.Date < toAt)
             .ToListAsync(ct);
-        return expenses.Select(e => new ReportRow(
-                e.Id, e.Description, DateOnly.FromDateTime(e.Date.UtcDateTime), e.TotalCents, e.FundingSources, e.Allocations,
-                e.ExpenseGroupId, e.CategoryId, CommitmentProjector.KindOf(e.RecurringExpenseId, e.InstallmentPlanId)))
-            .ToList();
+        return expenses.Select(ToRow).ToList();
     }
+
+    public static ReportRow ToRow(ExpenseReadModel e) => new(
+        e.Id, e.Description, DateOnly.FromDateTime(e.Date.UtcDateTime), e.TotalCents, e.FundingSources, e.Allocations,
+        e.ExpenseGroupId, e.CategoryId, CommitmentProjector.KindOf(e.RecurringExpenseId, e.InstallmentPlanId));
+
+    public static DateTimeOffset StartOf(DateOnly day) => new(day, TimeOnly.MinValue, TimeSpan.Zero);
 
     public static async Task<IReadOnlyList<SettlementRow>> SettlementsAsync(
         IQuerySession session, Guid householdId, Dictionary<Guid, ExpenseGroupDocument> groups, CancellationToken ct)

@@ -98,6 +98,9 @@ public sealed record ExpensesHome(
     IReadOnlyList<ExpenseListItem> Expenses, IReadOnlyList<SettlementListItem> Settlements,
     bool HasOlder = false, string? FirstOlderCursor = null);
 
+/// <summary>The expenses home page: <see cref="ExpensesHome"/>, household-wide Upcoming and the uncategorized count.</summary>
+public sealed record ExpensesIndex(ExpensesHome Home, UpcomingSummary Upcoming, int UncategorizedCount);
+
 public sealed record GroupPage(
     Guid Id, string Name, IReadOnlyList<MemberBalance> Balances,
     IReadOnlyList<ExpenseListItem> Expenses, IReadOnlyList<SettlementListItem> Settlements,
@@ -150,8 +153,12 @@ public sealed record PlansAndRecurringRow(
 
 public interface IExpenseQueries
 {
-    /// <summary>Viewer-relative total and per-group balances over non-deleted groups; see <see cref="MemberBalance"/>.</summary>
-    Task<ExpensesHome> GetExpensesHomeAsync(Guid householdId, Guid viewerId, CancellationToken ct = default);
+    /// <summary>
+    /// The expenses home page: viewer-relative total and per-group balances over non-deleted groups (see
+    /// <see cref="MemberBalance"/>), the Recent timeline, household-wide <see cref="GetUpcomingAsync"/> and
+    /// <see cref="CountUncategorizedAsync"/>, read together in three round trips.
+    /// </summary>
+    Task<ExpensesIndex> GetExpensesIndexAsync(Guid householdId, Guid viewerId, CancellationToken ct = default);
 
     /// <summary>Null when the group is missing, belongs to another household, or is deleted.</summary>
     Task<GroupPage?> GetGroupPageAsync(Guid householdId, Guid groupId, Guid viewerId, CancellationToken ct = default);

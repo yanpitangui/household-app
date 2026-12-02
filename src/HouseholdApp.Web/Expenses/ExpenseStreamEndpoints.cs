@@ -67,12 +67,14 @@ public static class ExpenseStreamEndpoints
                         return upcomingHtml + listHtml + groupBalanceHtml + groupOlderHtml;
                     }
 
-                    var home = await expenseQueries.GetExpensesHomeAsync(householdId, currentUser.Id, innerCt);
+                    var index = await expenseQueries.GetExpensesIndexAsync(householdId, currentUser.Id, innerCt);
+                    var home = index.Home;
                     var cardsHtml = await viewRender.RenderPartialAsync("~/Pages/Expenses/_GroupCards.cshtml",
                         new GroupCardsViewModel(householdId, home.Groups));
                     var balanceHtml = await viewRender.RenderPartialAsync("~/Pages/Expenses/_BalanceCard.cshtml",
                         new BalanceCardViewModel(householdId, home.Balances, OutOfBand: true));
-                    var homeUpcomingHtml = await RenderUpcomingAsync(null, innerCt);
+                    var homeUpcomingHtml = await viewRender.RenderPartialAsync("~/Pages/Expenses/_UpcomingStrip.cshtml",
+                        new UpcomingStripViewModel(householdId, currentUser.Id, index.Upcoming));
                     var homeListHtml = await viewRender.RenderPartialAsync("~/Pages/Expenses/_ExpensesList.cshtml",
                         new ExpensesListViewModel(
                             householdId, null, currentUser.Id,

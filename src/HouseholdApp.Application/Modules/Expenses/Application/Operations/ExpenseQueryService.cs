@@ -6,7 +6,9 @@ using HouseholdApp.Application.Modules.Expenses.Infrastructure.Projections;
 using HouseholdApp.Application.Modules.Households.Application.Ports;
 using HouseholdApp.Application.Modules.Identity.Application.Ports;
 using HouseholdApp.Application.Shared.Time;
+using System.Linq.Expressions;
 using Marten;
+using Marten.Services.BatchQuerying;
 using Marten.Linq.MatchesSql;
 
 namespace HouseholdApp.Application.Modules.Expenses.Application.Operations;
@@ -21,29 +23,39 @@ public sealed class ExpenseQueryService(
     private const int RecentLimit = 30;
     private const int RecentMarkerCap = 100;
 
-    public async Task<ExpensesHome> GetExpensesHomeAsync(Guid householdId, Guid viewerId, CancellationToken ct = default)
+    // Three round trips: the ledger and groups, then everything that needs the live group ids in one batch, then the
+    // installments of the plans the timeline and Upcoming show.
+    public async Task<ExpensesIndex> GetExpensesIndexAsync(Guid householdId, Guid viewerId, CancellationToken ct = default)
     {
         var (ledger, groups) = await LoadLedgerAsync(householdId, ct);
         var active = groups.Select(g => g.Id).ToHashSet();
-        var pairs = ledger.Pairs.Where(p => active.Contains(p.GroupId)).ToList();
+        var byId = groups.ToDictionary(g => g.Id);
+        var pairs = LivePairs(ledger, active);
+        // Membership lives in another module's tables, on its own connection, so it loads while the batch runs.
+        var membersTask = CurrentMemberIdsAsync(householdId, pairs, ct);
 
-        var latest = new Dictionary<Guid, Task<ExpenseReadModel?>>();
-        if (groups.Count > 0)
-        {
-            var batch = querySession.CreateBatchQuery();
-            foreach (var g in groups)
-                latest[g.Id] = batch.Query(new LatestExpenseInGroup { HouseholdId = householdId, GroupId = g.Id });
-            await batch.Execute(ct);
-        }
+        var batch = querySession.CreateBatchQuery();
+        var latest = groups.ToDictionary(
+            g => g.Id, g => batch.Query(new LatestExpenseInGroup { HouseholdId = householdId, GroupId = g.Id }));
+        var categoriesTask = QueueCategories(batch, householdId);
+        var pendingRecent = QueueRecent(batch, new TimelineScope(householdId, null, active.ToList(), HomeMarker(ledger, active)));
+        var extras = QueueIndexExtras(batch, householdId, active);
+        await batch.Execute(ct);
 
-        var scope = new TimelineScope(householdId, null, active.ToList(), HomeMarker(ledger, active));
-        var recent = await LoadRecentAsync(scope, ct);
+        var recent = await ResolveRecentAsync(pendingRecent);
+        var upcomingPlans = (await extras.Plans).Where(p => active.Contains(p.ExpenseGroupId)).ToList();
+        var (plans, links) = await LoadPlanDetailsAsync(recent.Expenses, upcomingPlans, ct);
+        var upcoming = BuildUpcoming(
+            upcomingPlans, links, (await extras.Templates).Where(t => active.Contains(t.ExpenseGroupId)).ToList(),
+            timeProvider.GetUtcNow(), await householdClock.TodayAsync(householdId, ct),
+            await householdClock.ZoneAsync(householdId, ct), viewerId);
 
         var profileMap = await LoadProfilesAsync(
-            pairs.SelectMany(p => new[] { p.UserId1, p.UserId2 })
+            PairUserIds(pairs)
                 .Concat(TimelineUserIds(recent.Expenses, recent.Settlements))
+                .Concat(UpcomingPayerIds(upcoming))
                 .Distinct(), ct);
-        var currentMembers = await CurrentMemberIdsAsync(householdId, pairs, ct);
+        var currentMembers = await membersTask;
         var cards = new List<GroupCard>();
         foreach (var g in groups)
         {
@@ -54,15 +66,45 @@ public sealed class ExpenseQueryService(
                 last?.Description, last?.Date, GroupIcons.Display(g.Icon)));
         }
 
-        var plans = await LoadPlanSummariesAsync(recent.Expenses, ct);
-        var categories = await LoadCategoriesAsync(householdId, ct);
         var (expenses, settlements) = MapTimeline(
-            recent.Expenses, recent.Settlements, profileMap, groups.ToDictionary(g => g.Id), plans, categories,
+            recent.Expenses, recent.Settlements, profileMap, byId, plans, ToCategoryMap(await categoriesTask),
             isHome: true);
-        return new ExpensesHome(
+        var home = new ExpensesHome(
             ToViewerBalances(pairs, viewerId, profileMap, currentMembers), cards, expenses, settlements,
             recent.HasOlder, recent.FirstOlderCursor);
+        return new ExpensesIndex(
+            home, NameUpcoming(upcoming, byId, profileMap), (int)await extras.Uncategorized);
     }
+
+    private sealed record PendingIndexExtras(
+        Task<IReadOnlyList<InstallmentPlanDocument>> Plans,
+        Task<IReadOnlyList<RecurringExpenseDocument>> Templates,
+        Task<long> Uncategorized);
+
+    // Upcoming's plans and templates, and the uncategorized count.
+    private static PendingIndexExtras QueueIndexExtras(IBatchedQuery batch, Guid householdId, IReadOnlySet<Guid> activeGroups)
+    {
+        var plans = batch.Query<InstallmentPlanDocument>()
+            .Where(p => p.HouseholdId == householdId && p.Status == InstallmentPlanStatus.Active)
+            .ToList();
+        var templates = batch.Query<RecurringExpenseDocument>()
+            .Where(t => t.HouseholdId == householdId && t.Status == RecurringExpenseStatus.Active)
+            .ToList();
+        return new PendingIndexExtras(plans, templates, QueueUncategorizedCount(batch, householdId, activeGroups.ToList()));
+    }
+
+    private static Task<long> QueueUncategorizedCount(IBatchedQuery batch, Guid householdId, List<Guid> groupIds) =>
+        groupIds.Count == 0
+            ? Task.FromResult(0L)
+            : batch.Query<ExpenseReadModel>()
+                .Count(e => e.HouseholdId == householdId && !e.IsVoided && e.CategoryId == null
+                    && e.ExpenseGroupId.IsOneOf(groupIds));
+
+    private static Task<IReadOnlyList<ExpenseCategoryDocument>> QueueCategories(IBatchedQuery batch, Guid householdId) =>
+        batch.Query<ExpenseCategoryDocument>().Where(c => c.HouseholdId == householdId).ToList();
+
+    private static Dictionary<Guid, ExpenseCategoryDto> ToCategoryMap(IEnumerable<ExpenseCategoryDocument> docs) =>
+        docs.ToDictionary(c => c.Id, ExpenseCategoryService.ToDto);
 
     public async Task<GroupPage?> GetGroupPageAsync(
         Guid householdId, Guid groupId, Guid viewerId, CancellationToken ct = default)
@@ -79,7 +121,11 @@ public sealed class ExpenseQueryService(
         var pairs = (ledger?.Pairs ?? []).Where(p => p.GroupId == groupId).ToList();
         var marker = ledger?.GroupSettledAt.TryGetValue(groupId, out var at) == true ? at : (DateTimeOffset?)null;
 
-        var recent = await LoadRecentAsync(new TimelineScope(householdId, groupId, [], marker), ct);
+        var recentBatch = querySession.CreateBatchQuery();
+        var pendingRecent = QueueRecent(recentBatch, new TimelineScope(householdId, groupId, [], marker));
+        var categoriesTask = QueueCategories(recentBatch, householdId);
+        await recentBatch.Execute(ct);
+        var recent = await ResolveRecentAsync(pendingRecent);
 
         var profileMap = await LoadProfilesAsync(
             TimelineUserIds(recent.Expenses, recent.Settlements)
@@ -88,10 +134,9 @@ public sealed class ExpenseQueryService(
 
         var currentMembers = await CurrentMemberIdsAsync(householdId, pairs, ct);
         // GroupName stays null: the page header already names the group.
-        var plans = await LoadPlanSummariesAsync(recent.Expenses, ct);
-        var categories = await LoadCategoriesAsync(householdId, ct);
+        var (plans, _) = await LoadPlanDetailsAsync(recent.Expenses, [], ct);
         var (expenses, settlements) = MapTimeline(
-            recent.Expenses, recent.Settlements, profileMap, null, plans, categories, isHome: false);
+            recent.Expenses, recent.Settlements, profileMap, null, plans, ToCategoryMap(await categoriesTask), isHome: false);
         return new GroupPage(
             group.Id, group.Name, ToViewerBalances(pairs, viewerId, profileMap, currentMembers), expenses, settlements,
             recent.HasOlder, recent.FirstOlderCursor, GroupIcons.Display(group.Icon));
@@ -119,8 +164,15 @@ public sealed class ExpenseQueryService(
         var window = start.InRecent && scope.Marker is { } marker
             ? Window.FromMarker(marker)
             : Window.BeforeMarker(scope.Marker);
-        var expenseModels = await FetchExpensesAsync(scope, window, start.Expense, pageSize + 1, ct);
-        var settlementModels = await FetchSettlementsAsync(scope, window, start.Settlement, pageSize + 1, ct);
+        var batch = querySession.CreateBatchQuery();
+        var expensesTask = QueueExpenses(batch, scope, window, start.Expense, pageSize + 1);
+        var settlementsTask = QueueSettlements(batch, scope, window, start.Settlement, pageSize + 1);
+        // Read only when this page ends Recent without filling up; it rides along so it never costs a round trip.
+        var beforeMarker = start.InRecent && scope.Marker is { } settledAt ? QueueEntriesBefore(batch, scope, settledAt) : null;
+        var categoriesTask = QueueCategories(batch, householdId);
+        await batch.Execute(ct);
+        var expenseModels = (await expensesTask).ToList();
+        var settlementModels = (await settlementsTask).ToList();
 
         var (keptE, keptS) = MergeTake(expenseModels, settlementModels, pageSize);
         var hasMore = expenseModels.Count + settlementModels.Count > keptE.Count + keptS.Count;
@@ -132,16 +184,16 @@ public sealed class ExpenseQueryService(
                 keptS.Count > 0 ? TimelineCursor.PointOf(keptS[^1]) : start.Settlement,
                 start.InRecent);
         }
-        else if (start.InRecent && scope.Marker is { } settledAt && await HasEntriesBeforeAsync(scope, settledAt, ct))
+        else if (beforeMarker is not null && await beforeMarker.AnyAsync())
         {
             next = TimelineCursor.StartOfOlder;
         }
 
         var profileMap = await LoadProfilesAsync(TimelineUserIds(keptE, keptS).Distinct(), ct);
-        var plans = await LoadPlanSummariesAsync(keptE, ct);
-        var categories = await LoadCategoriesAsync(householdId, ct);
+        var (plans, _) = await LoadPlanDetailsAsync(keptE, [], ct);
         var (expenses, settlements) = MapTimeline(
-            keptE, keptS, profileMap, groups.ToDictionary(x => x.Id), plans, categories, isHome: groupId is null,
+            keptE, keptS, profileMap, groups.ToDictionary(x => x.Id), plans, ToCategoryMap(await categoriesTask),
+            isHome: groupId is null,
             nameGroups: groupId is null);
         return new TimelinePage(expenses, settlements, next);
     }
@@ -155,9 +207,15 @@ public sealed class ExpenseQueryService(
             ? null
             : ledger.HouseholdSettledAt;
 
-    private async Task<bool> HasEntriesBeforeAsync(TimelineScope scope, DateTimeOffset marker, CancellationToken ct) =>
-        (await FetchExpensesAsync(scope, Window.BeforeMarker(marker), null, 1, ct)).Count > 0
-        || (await FetchSettlementsAsync(scope, Window.BeforeMarker(marker), null, 1, ct)).Count > 0;
+    private sealed record PendingEntriesBefore(
+        Task<IReadOnlyList<ExpenseReadModel>> Expenses, Task<IReadOnlyList<SettlementReadModel>> Settlements)
+    {
+        public async Task<bool> AnyAsync() => (await Expenses).Count > 0 || (await Settlements).Count > 0;
+    }
+
+    private static PendingEntriesBefore QueueEntriesBefore(IBatchedQuery batch, TimelineScope scope, DateTimeOffset marker) =>
+        new(QueueExpenses(batch, scope, Window.BeforeMarker(marker), null, 1),
+            QueueSettlements(batch, scope, Window.BeforeMarker(marker), null, 1));
 
     // Home rows carry the group name as a chip; the group page's header already names the group.
     private static (List<ExpenseListItem>, List<SettlementListItem>) MapTimeline(
@@ -211,20 +269,37 @@ public sealed class ExpenseQueryService(
     }
 
     // Installment rows show the whole plan's progress, so the summaries for the plans on the page load in one pass.
-    private async Task<Dictionary<Guid, InstallmentPlanSummary>> LoadPlanSummariesAsync(
-        IEnumerable<ExpenseReadModel> expenses, CancellationToken ct)
+    // One round trip for both: the summaries of the plans the timeline shows, and the installment links of the plans
+    // Upcoming shows. Both read the same installments.
+    private async Task<(Dictionary<Guid, InstallmentPlanSummary> Summaries, IReadOnlyList<InstallmentLink> UpcomingLinks)>
+        LoadPlanDetailsAsync(
+            IEnumerable<ExpenseReadModel> timeline, IReadOnlyCollection<InstallmentPlanDocument> upcomingPlans,
+            CancellationToken ct)
     {
-        var planIds = expenses.Where(e => e.InstallmentPlanId is not null)
+        var timelinePlanIds = timeline.Where(e => e.InstallmentPlanId is not null)
             .Select(e => e.InstallmentPlanId!.Value).Distinct().ToList();
-        if (planIds.Count == 0) return [];
+        var upcomingPlanIds = upcomingPlans.Select(p => p.Id).ToHashSet();
+        var planIds = timelinePlanIds.Union(upcomingPlanIds).ToList();
+        if (planIds.Count == 0) return ([], []);
 
-        var plans = await querySession.LoadManyAsync<InstallmentPlanDocument>(ct, planIds);
-        var installments = await querySession.Query<ExpenseReadModel>()
+        var batch = querySession.CreateBatchQuery();
+        var plansTask = timelinePlanIds.Count == 0
+            ? Task.FromResult<IReadOnlyList<InstallmentPlanDocument>>([])
+            : batch.LoadMany<InstallmentPlanDocument>().ById(timelinePlanIds.ToArray());
+        var installmentsTask = batch.Query<ExpenseReadModel>()
             .Where(e => e.InstallmentPlanId != null && e.InstallmentPlanId.Value.IsOneOf(planIds))
-            .ToListAsync(ct);
-        return plans.ToDictionary(
+            .ToList();
+        await batch.Execute(ct);
+
+        var installments = await installmentsTask;
+        var summaries = (await plansTask).ToDictionary(
             p => p.Id,
             p => InstallmentPlanSummaries.Build(p, installments.Where(e => e.InstallmentPlanId == p.Id).ToList()));
+        var links = installments
+            .Where(e => upcomingPlanIds.Contains(e.InstallmentPlanId!.Value))
+            .Select(e => e.Installment!)
+            .ToList();
+        return (summaries, links);
     }
 
     private static IEnumerable<Guid> TimelineUserIds(
@@ -238,17 +313,43 @@ public sealed class ExpenseQueryService(
     private sealed record RecentTimeline(
         List<ExpenseReadModel> Expenses, List<SettlementReadModel> Settlements, bool HasOlder, string? FirstOlderCursor);
 
+    private sealed record PendingRecent(
+        DateTimeOffset? Marker,
+        Task<IReadOnlyList<ExpenseReadModel>> Expenses,
+        Task<IReadOnlyList<SettlementReadModel>> Settlements,
+        PendingEntriesBefore? EntriesBefore);
+
     // Recent starts at the settled-up marker (capped at 100 rows), so the payment that zeroed the balances heads the
-    // list; without a marker it is the latest 30. Older continues from where Recent ends.
-    private async Task<RecentTimeline> LoadRecentAsync(TimelineScope scope, CancellationToken ct)
+    // list; without a marker it is the latest 30. Older continues from where Recent ends. It is queued on the page's
+    // batch; the check for entries before the marker rides along and is read only when Recent is not capped.
+    private static PendingRecent QueueRecent(IBatchedQuery batch, TimelineScope scope)
     {
         if (scope.Marker is { } marker)
         {
             var window = Window.FromMarker(marker);
-            var sinceE = await FetchExpensesAsync(scope, window, null, RecentMarkerCap + 1, ct);
-            var sinceS = await FetchSettlementsAsync(scope, window, null, RecentMarkerCap + 1, ct);
-            var (markE, markS) = MergeTake(sinceE, sinceS, RecentMarkerCap);
-            if (sinceE.Count + sinceS.Count > markE.Count + markS.Count)
+            return new PendingRecent(
+                marker,
+                QueueExpenses(batch, scope, window, null, RecentMarkerCap + 1),
+                QueueSettlements(batch, scope, window, null, RecentMarkerCap + 1),
+                QueueEntriesBefore(batch, scope, marker));
+        }
+
+        return new PendingRecent(
+            null,
+            QueueExpenses(batch, scope, Window.All, null, RecentLimit + 1),
+            QueueSettlements(batch, scope, Window.All, null, RecentLimit + 1),
+            null);
+    }
+
+    private static async Task<RecentTimeline> ResolveRecentAsync(PendingRecent pending)
+    {
+        var fetchedE = (await pending.Expenses).ToList();
+        var fetchedS = (await pending.Settlements).ToList();
+
+        if (pending.EntriesBefore is { } before)
+        {
+            var (markE, markS) = MergeTake(fetchedE, fetchedS, RecentMarkerCap);
+            if (fetchedE.Count + fetchedS.Count > markE.Count + markS.Count)
             {
                 var capped = TimelineCursor.Encode(
                     markE.Count > 0 ? TimelineCursor.PointOf(markE[^1]) : null,
@@ -257,11 +358,9 @@ public sealed class ExpenseQueryService(
                 return new RecentTimeline(markE, markS, true, capped);
             }
 
-            return new RecentTimeline(markE, markS, await HasEntriesBeforeAsync(scope, marker, ct), null);
+            return new RecentTimeline(markE, markS, await before.AnyAsync(), null);
         }
 
-        var fetchedE = await FetchExpensesAsync(scope, Window.All, null, RecentLimit + 1, ct);
-        var fetchedS = await FetchSettlementsAsync(scope, Window.All, null, RecentLimit + 1, ct);
         var (keptE, keptS) = MergeTake(fetchedE, fetchedS, RecentLimit);
         var more = fetchedE.Count + fetchedS.Count > keptE.Count + keptS.Count;
         var cursor = more
@@ -286,61 +385,74 @@ public sealed class ExpenseQueryService(
     private const string Keyset =
         "((d.data ->> 'Date')::timestamptz < ? OR ((d.data ->> 'Date')::timestamptz = ? AND d.id < ?))";
 
-    private async Task<List<ExpenseReadModel>> FetchExpensesAsync(
-        TimelineScope scope, Window window, KeysetPoint? after, int? take, CancellationToken ct)
+    // Null when the scope can hold no expenses: the household view with no live groups.
+    private static List<Expression<Func<ExpenseReadModel, bool>>>? ExpenseFilters(
+        TimelineScope scope, Window window, KeysetPoint? after)
     {
         var householdId = scope.HouseholdId;
-        IQueryable<ExpenseReadModel> q;
+        var filters = new List<Expression<Func<ExpenseReadModel, bool>>>();
         if (scope.GroupId is { } groupId)
         {
-            q = querySession.Query<ExpenseReadModel>()
-                .Where(e => e.HouseholdId == householdId && e.ExpenseGroupId == groupId && !e.IsVoided);
+            filters.Add(e => e.HouseholdId == householdId && e.ExpenseGroupId == groupId && !e.IsVoided);
         }
         else
         {
             var active = scope.ActiveGroupIds.ToList();
-            if (active.Count == 0) return [];
-            q = querySession.Query<ExpenseReadModel>()
-                .Where(e => e.HouseholdId == householdId && !e.IsVoided && active.Contains(e.ExpenseGroupId));
+            if (active.Count == 0) return null;
+            filters.Add(e => e.HouseholdId == householdId && !e.IsVoided && active.Contains(e.ExpenseGroupId));
         }
 
-        if (window.RecordedAfter is { } rAfter) q = q.Where(e => e.RecordedAt > rAfter);
-        if (window.RecordedAtOrBefore is { } rUpTo) q = q.Where(e => e.RecordedAt <= rUpTo);
-        if (after is { } k) q = q.Where(e => e.MatchesSql(Keyset, k.Date.ToUniversalTime(), k.Date.ToUniversalTime(), k.Id));
-
-        var ordered = q.OrderByDescending(e => e.Date).ThenByDescending(e => e.Id);
-        return (take is { } n ? await ordered.Take(n).ToListAsync(ct) : await ordered.ToListAsync(ct)).ToList();
+        if (window.RecordedAfter is { } rAfter) filters.Add(e => e.RecordedAt > rAfter);
+        if (window.RecordedAtOrBefore is { } rUpTo) filters.Add(e => e.RecordedAt <= rUpTo);
+        if (after is { } k) filters.Add(e => e.MatchesSql(Keyset, k.Date.ToUniversalTime(), k.Date.ToUniversalTime(), k.Id));
+        return filters;
     }
 
-    private async Task<List<SettlementReadModel>> FetchSettlementsAsync(
-        TimelineScope scope, Window window, KeysetPoint? after, int? take, CancellationToken ct)
+    private static List<Expression<Func<SettlementReadModel, bool>>> SettlementFilters(
+        TimelineScope scope, Window window, KeysetPoint? after)
     {
         var householdId = scope.HouseholdId;
-        IQueryable<SettlementReadModel> q;
+        var filters = new List<Expression<Func<SettlementReadModel, bool>>>();
         if (scope.GroupId is { } groupId)
         {
-            q = querySession.Query<SettlementReadModel>()
-                .Where(s => s.HouseholdId == householdId && s.ExpenseGroupId == groupId);
+            filters.Add(s => s.HouseholdId == householdId && s.ExpenseGroupId == groupId);
         }
         else
         {
             // Household settles appear once, as their lead leg; the legs per group stay on the group pages.
             var active = scope.ActiveGroupIds.ToList();
-            q = active.Count == 0
-                ? querySession.Query<SettlementReadModel>()
-                    .Where(s => s.HouseholdId == householdId && s.IsHouseholdLead)
-                : querySession.Query<SettlementReadModel>()
-                    .Where(s => s.HouseholdId == householdId
-                        && (s.IsHouseholdLead
-                            || (s.HouseholdSettlementId == null && active.Contains(s.ExpenseGroupId!.Value))));
+            filters.Add(active.Count == 0
+                ? s => s.HouseholdId == householdId && s.IsHouseholdLead
+                : s => s.HouseholdId == householdId
+                    && (s.IsHouseholdLead
+                        || (s.HouseholdSettlementId == null && active.Contains(s.ExpenseGroupId!.Value))));
         }
 
-        if (window.RecordedAfter is { } rAfter) q = q.Where(s => s.RecordedAt > rAfter);
-        if (window.RecordedAtOrBefore is { } rUpTo) q = q.Where(s => s.RecordedAt <= rUpTo);
-        if (after is { } k) q = q.Where(s => s.MatchesSql(Keyset, k.Date.ToUniversalTime(), k.Date.ToUniversalTime(), k.Id));
+        if (window.RecordedAfter is { } rAfter) filters.Add(s => s.RecordedAt > rAfter);
+        if (window.RecordedAtOrBefore is { } rUpTo) filters.Add(s => s.RecordedAt <= rUpTo);
+        if (after is { } k) filters.Add(s => s.MatchesSql(Keyset, k.Date.ToUniversalTime(), k.Date.ToUniversalTime(), k.Id));
+        return filters;
+    }
 
-        var ordered = q.OrderByDescending(s => s.Date).ThenByDescending(s => s.Id);
-        return (take is { } n ? await ordered.Take(n).ToListAsync(ct) : await ordered.ToListAsync(ct)).ToList();
+    // Newest first, ties broken by id, matching the keyset cursor.
+    private static Task<IReadOnlyList<ExpenseReadModel>> QueueExpenses(
+        IBatchedQuery batch, TimelineScope scope, Window window, KeysetPoint? after, int? take)
+    {
+        var filters = ExpenseFilters(scope, window, after);
+        if (filters is null) return Task.FromResult<IReadOnlyList<ExpenseReadModel>>([]);
+        var q = batch.Query<ExpenseReadModel>();
+        foreach (var f in filters) q = q.Where(f);
+        IBatchedQueryable<ExpenseReadModel> ordered = q.OrderByDescending(e => e.Date).ThenByDescending(e => e.Id);
+        return (take is { } n ? ordered.Take(n) : ordered).ToList();
+    }
+
+    private static Task<IReadOnlyList<SettlementReadModel>> QueueSettlements(
+        IBatchedQuery batch, TimelineScope scope, Window window, KeysetPoint? after, int? take)
+    {
+        var q = batch.Query<SettlementReadModel>();
+        foreach (var f in SettlementFilters(scope, window, after)) q = q.Where(f);
+        IBatchedQueryable<SettlementReadModel> ordered = q.OrderByDescending(s => s.Date).ThenByDescending(s => s.Id);
+        return (take is { } n ? ordered.Take(n) : ordered).ToList();
     }
 
     // Takes the first <count> rows in ExpenseTimeline order (UTC day, payments first within a day) while keeping each
@@ -369,13 +481,18 @@ public sealed class ExpenseQueryService(
         Guid householdId, Guid viewerId, Guid? groupId = null, CancellationToken ct = default)
     {
         var (ledger, groups) = await LoadLedgerAsync(householdId, ct);
-        var active = groups.Select(g => g.Id).ToHashSet();
-        var pairs = ledger.Pairs
-            .Where(p => active.Contains(p.GroupId) && (groupId is null || p.GroupId == groupId))
-            .ToList();
-        var profileMap = await LoadProfilesAsync(pairs.SelectMany(p => new[] { p.UserId1, p.UserId2 }).Distinct(), ct);
+        var pairs = LivePairs(ledger, groups.Select(g => g.Id).ToHashSet(), groupId);
+        var profileMap = await LoadProfilesAsync(PairUserIds(pairs), ct);
         return ToViewerBalances(pairs, viewerId, profileMap, await CurrentMemberIdsAsync(householdId, pairs, ct));
     }
+
+    internal static List<PairEntry> LivePairs(HouseholdLedger ledger, IReadOnlySet<Guid> activeGroupIds, Guid? groupId = null) =>
+        ledger.Pairs
+            .Where(p => activeGroupIds.Contains(p.GroupId) && (groupId is null || p.GroupId == groupId))
+            .ToList();
+
+    internal static IEnumerable<Guid> PairUserIds(IEnumerable<PairEntry> pairs) =>
+        pairs.SelectMany(p => new[] { p.UserId1, p.UserId2 }).Distinct();
 
     public async Task<SettlementPreview> PreviewHouseholdSettlementAsync(
         Guid householdId, Guid payerId, Guid recipientId, long cents, CancellationToken ct = default)
@@ -402,7 +519,7 @@ public sealed class ExpenseQueryService(
 
     // Each pair is read from the viewer's side (PairEntry: positive = UserId2 owes UserId1) and summed across
     // groups, so a positive balance means that member owes the viewer.
-    private static List<MemberBalance> ToViewerBalances(
+    internal static List<MemberBalance> ToViewerBalances(
         IEnumerable<PairEntry> pairs, Guid viewerId, Dictionary<Guid, UserProfile> profileMap,
         IReadOnlySet<Guid> currentMembers) =>
         pairs
@@ -518,34 +635,64 @@ public sealed class ExpenseQueryService(
     public async Task<UpcomingSummary> GetUpcomingAsync(
         Guid householdId, Guid? groupId, Guid viewerId, CancellationToken ct = default)
     {
-        var groups = (await querySession.QueryAsync(new ExpenseGroupsForHousehold { HouseholdId = householdId }, ct))
-            .ToDictionary(g => g.Id);
-        bool InScope(Guid g) => groups.ContainsKey(g) && (groupId is null || groupId == g);
+        var batch = querySession.CreateBatchQuery();
+        var groupsTask = batch.Query(new ExpenseGroupsForHousehold { HouseholdId = householdId });
+        var plansTask = batch.Query<InstallmentPlanDocument>()
+            .Where(p => p.HouseholdId == householdId && p.Status == InstallmentPlanStatus.Active)
+            .ToList();
+        var templatesTask = batch.Query<RecurringExpenseDocument>()
+            .Where(t => t.HouseholdId == householdId && t.Status == RecurringExpenseStatus.Active)
+            .ToList();
+        await batch.Execute(ct);
 
-        var plans = (await querySession.Query<InstallmentPlanDocument>()
-                .Where(p => p.HouseholdId == householdId && p.Status == InstallmentPlanStatus.Active)
-                .ToListAsync(ct))
-            .Where(p => InScope(p.ExpenseGroupId)).ToList();
+        var groups = (await groupsTask).ToDictionary(g => g.Id);
+        bool InScope(Guid g) => groups.ContainsKey(g) && (groupId is null || groupId == g);
+        var plans = (await plansTask).Where(p => InScope(p.ExpenseGroupId)).ToList();
+        var templates = (await templatesTask).Where(t => InScope(t.ExpenseGroupId)).ToList();
+        var links = await LoadPlanLinksAsync(querySession, plans, ct);
+
+        var summary = BuildUpcoming(
+            plans, links, templates, timeProvider.GetUtcNow(), await householdClock.TodayAsync(householdId, ct),
+            await householdClock.ZoneAsync(householdId, ct), viewerId);
+        if (summary.Items.Count == 0) return UpcomingSummary.Empty;
+
+        return NameUpcoming(summary, groups, await LoadProfilesAsync(UpcomingPayerIds(summary), ct));
+    }
+
+    // Only the link is read: Upcoming needs which numbers exist, not the whole Expense documents.
+    internal static async Task<IReadOnlyList<InstallmentLink>> LoadPlanLinksAsync(
+        IQuerySession session, IReadOnlyCollection<InstallmentPlanDocument> plans, CancellationToken ct)
+    {
+        if (plans.Count == 0) return [];
         var planIds = plans.Select(p => p.Id).ToList();
-        // Only the link is read: Upcoming needs which numbers exist, not the whole Expense documents.
-        var links = planIds.Count == 0
-            ? []
-            : await querySession.Query<ExpenseReadModel>()
-                .Where(e => e.InstallmentPlanId != null && e.InstallmentPlanId.Value.IsOneOf(planIds))
-                .Select(e => e.Installment!)
-                .ToListAsync(ct);
+        return await session.Query<ExpenseReadModel>()
+            .Where(e => e.InstallmentPlanId != null && e.InstallmentPlanId.Value.IsOneOf(planIds))
+            .Select(e => e.Installment!)
+            .ToListAsync(ct);
+    }
+
+    internal static UpcomingSummary BuildUpcoming(
+        IReadOnlyList<InstallmentPlanDocument> plans, IReadOnlyList<InstallmentLink> links,
+        IReadOnlyList<RecurringExpenseDocument> templates, DateTimeOffset now, DateOnly today, TimeZoneInfo zone,
+        Guid viewerId)
+    {
         var withCreated = plans.Select(p => (p, links
                 .Where(l => l is { IsPayoff: false } && l.PlanId == p.Id)
                 .Select(l => l.Number).ToHashSet()))
             .ToList();
+        var recurring = templates.Select(t => new RecurringTemplate(
+            t.Id, t.Description, t.ExpenseGroupId, t.Schedule, t.FundingSources, t.Allocations)).ToList();
+        return UpcomingBuilder.Build(withCreated, recurring, now, today, zone, viewerId);
+    }
 
-        var templates = (await LoadActiveTemplatesAsync(householdId, ct)).Where(t => InScope(t.GroupId)).ToList();
-        var summary = UpcomingBuilder.Build(
-            withCreated, templates, timeProvider.GetUtcNow(), await householdClock.TodayAsync(householdId, ct),
-            await householdClock.ZoneAsync(householdId, ct), viewerId);
+    internal static IEnumerable<Guid> UpcomingPayerIds(UpcomingSummary summary) =>
+        summary.Items.Select(i => i.PayerId).Distinct();
+
+    internal static UpcomingSummary NameUpcoming(
+        UpcomingSummary summary, IReadOnlyDictionary<Guid, ExpenseGroupDocument> groups,
+        IReadOnlyDictionary<Guid, UserProfile> profiles)
+    {
         if (summary.Items.Count == 0) return UpcomingSummary.Empty;
-
-        var profiles = await LoadProfilesAsync(summary.Items.Select(i => i.PayerId).Distinct(), ct);
         var named = summary.Items.Select(i => i with
         {
             GroupName = groups[i.GroupId].Name,
@@ -553,15 +700,6 @@ public sealed class ExpenseQueryService(
             PayerName = profiles.GetValueOrDefault(i.PayerId)?.DisplayName
         }).ToList();
         return summary with { Items = named };
-    }
-
-    private async Task<IReadOnlyList<RecurringTemplate>> LoadActiveTemplatesAsync(Guid householdId, CancellationToken ct)
-    {
-        var docs = await querySession.Query<RecurringExpenseDocument>()
-            .Where(t => t.HouseholdId == householdId && t.Status == RecurringExpenseStatus.Active)
-            .ToListAsync(ct);
-        return docs.Select(t => new RecurringTemplate(
-            t.Id, t.Description, t.ExpenseGroupId, t.Schedule, t.FundingSources, t.Allocations)).ToList();
     }
 
     public async Task<ExpenseDetail?> GetExpenseAsync(Guid expenseId, CancellationToken ct = default)
@@ -631,9 +769,10 @@ public sealed class ExpenseQueryService(
         var groupIds = (await querySession.QueryAsync(new ExpenseGroupsForHousehold { HouseholdId = householdId }, ct))
             .Select(g => g.Id).ToList();
         if (groupIds.Count == 0) return 0;
-        return await querySession.Query<ExpenseReadModel>()
-            .CountAsync(e => e.HouseholdId == householdId && !e.IsVoided && e.CategoryId == null
-                && e.ExpenseGroupId.IsOneOf(groupIds), ct);
+        var batch = querySession.CreateBatchQuery();
+        var count = QueueUncategorizedCount(batch, householdId, groupIds);
+        await batch.Execute(ct);
+        return (int)await count;
     }
 
     private async Task<Dictionary<Guid, ExpenseCategoryDto>> LoadCategoriesAsync(Guid householdId, CancellationToken ct) =>

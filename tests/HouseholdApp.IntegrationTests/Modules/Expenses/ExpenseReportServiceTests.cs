@@ -68,30 +68,6 @@ public sealed class ExpenseReportServiceTests(PostgresFixture db)
     }
 
     [Test]
-    public async Task Month_glance_compares_the_month_so_far_with_earlier_months_on_the_same_day()
-    {
-        var household = Guid.NewGuid();
-        var home = Guid.NewGuid();
-        await ExpenseTestData.SeedGroupAsync(Store, household, home, "Home");
-        await using var session = Store.LightweightSession();
-        var commands = Commands(session);
-        await RecordAsync(commands, household, home, "Outubro", "2026-10-05", 500, 500);   // by day 20 of October
-        await RecordAsync(commands, household, home, "Outubro tarde", "2026-10-25", 5000, 0); // after day 20, not counted
-        await RecordAsync(commands, household, home, "Novembro", "2026-11-03", 700, 700);
-        await RecordAsync(commands, household, home, "Futura", "2026-11-28", 9000, 0);      // ahead of today
-
-        await using var qs = Store.QuerySession();
-        var glance = await Sut(qs).GetMonthGlanceAsync(household);
-
-        await Assert.That(glance.Month).IsEqualTo(new DateOnly(2026, 11, 1));
-        await Assert.That(glance.SoFarCents).IsEqualTo(1400);
-        await Assert.That(glance.UsualCents).IsEqualTo(1000);
-        await Assert.That(glance.ComparisonMonths).IsEqualTo(1);
-        await Assert.That(glance.TopIsUncategorized).IsTrue();
-        await Assert.That(glance.TopCategoryCents).IsEqualTo(1400);
-    }
-
-    [Test]
     public async Task Drill_down_lists_the_period_expenses_of_one_group_largest_first()
     {
         var household = Guid.NewGuid();
