@@ -109,7 +109,7 @@ public sealed class ExpenseHomeSummaryServiceTests(PostgresFixture db)
 
         await using var qs = Store.QuerySession();
         var summary = await Sut(qs).GetAsync(_household, Ana);
-        var upcoming = await Queries(qs).GetUpcomingAsync(_household, null, Ana);
+        var upcoming = (await Queries(qs).GetExpensesIndexAsync(_household, Ana)).Upcoming;
         var balances = await Queries(qs).GetBalancesAsync(_household, Ana);
 
         await Assert.That(summary.Upcoming.Items.Select(i => i.Description).Order()).IsEquivalentTo(new[] { "Internet", "Sofá" });
@@ -119,20 +119,20 @@ public sealed class ExpenseHomeSummaryServiceTests(PostgresFixture db)
     }
 
     [Test]
-    public async Task Expenses_index_upcoming_and_count_match_their_own_reads()
+    public async Task Expenses_index_count_matches_its_own_read_and_group_page_upcoming_is_the_index_one_for_that_group()
     {
         await SeedHouseholdAsync();
 
         await using var qs = Store.QuerySession();
         var index = await Queries(qs).GetExpensesIndexAsync(_household, Ana);
-        var upcoming = await Queries(qs).GetUpcomingAsync(_household, null, Ana);
-        var uncategorized = await Queries(qs).CountUncategorizedAsync(_household);
+        var group = await Queries(qs).GetGroupPageAsync(_household, _home, Ana);
 
-        await Assert.That(index.Home.Expenses).IsNotEmpty();
         await Assert.That(index.Upcoming.Items).IsNotEmpty();
         await Assert.That(index.UncategorizedCount).IsGreaterThan(0);
-        await Assert.That(Json(index.Upcoming)).IsEqualTo(Json(upcoming));
-        await Assert.That(index.UncategorizedCount).IsEqualTo(uncategorized);
+        await Assert.That(index.UncategorizedCount).IsEqualTo(await Queries(qs).CountUncategorizedAsync(_household));
+        // Every upcoming item lives in Home, so its group page shows the same strip.
+        await Assert.That(Json(group!.Upcoming)).IsEqualTo(Json(index.Upcoming));
+        await Assert.That(group.Schedule).IsEqualTo(new GroupScheduleCounts(ActiveRecurring: 1, ActivePlans: 1));
     }
 
     [Test]

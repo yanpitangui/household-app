@@ -9,7 +9,7 @@ public sealed record ExpenseHomeSummary(
 public interface IExpenseHomeSummary
 {
     /// <summary>
-    /// The household-wide upcoming items and the viewer's balances, as <see cref="IExpenseQueries.GetUpcomingAsync"/>
+    /// The household-wide upcoming items and the viewer's balances, as <see cref="IExpenseQueries.GetExpensesIndexAsync"/>
     /// and <see cref="IExpenseQueries.GetBalancesAsync"/> give them, plus the month at a glance.
     /// </summary>
     Task<ExpenseHomeSummary> GetAsync(Guid householdId, Guid viewerId, CancellationToken ct = default);

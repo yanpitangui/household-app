@@ -165,7 +165,7 @@ public sealed class ExpenseQueryServiceTests(PostgresFixture db)
     }
 
     [Test]
-    public async Task Group_schedule_counts_count_active_recurring_and_active_plans()
+    public async Task Group_page_counts_active_recurring_and_active_plans()
     {
         var householdId = Guid.NewGuid();
         var groupId = Guid.NewGuid();
@@ -181,7 +181,7 @@ public sealed class ExpenseQueryServiceTests(PostgresFixture db)
         await StartTemplateAsync(householdId, otherGroupId, "Hotel", new DateOnly(2026, 11, 18));
 
         await using var qs = Store.QuerySession();
-        var counts = await BuildSutAt(qs, Now).GetGroupScheduleCountsAsync(householdId, groupId);
+        var counts = (await BuildSutAt(qs, Now).GetGroupPageAsync(householdId, groupId, Guid.NewGuid()))!.Schedule;
 
         await Assert.That(counts.ActiveRecurring).IsEqualTo(1);
         await Assert.That(counts.ActivePlans).IsEqualTo(1);

@@ -160,4 +160,28 @@ public sealed class ExpenseReportServiceTests(PostgresFixture db)
         await Assert.That(insights.Balance[^1].Cents).IsEqualTo(500 - 300);
         await Assert.That(insights.Settlements[^1].ReceivedCents).IsEqualTo(300);
     }
+
+    [Test]
+    public async Task Insights_balance_opens_with_the_net_of_live_expenses_older_than_the_chart()
+    {
+        var household = Guid.NewGuid();
+        var home = Guid.NewGuid();
+        var trip = Guid.NewGuid();
+        await ExpenseTestData.SeedGroupAsync(Store, household, home, "Home");
+        await ExpenseTestData.SeedGroupAsync(Store, household, trip, "Trip");
+        await using var session = Store.LightweightSession();
+        var commands = Commands(session);
+        await RecordAsync(commands, household, home, "Old dinner", "2023-03-10", 400, 600);  // Ana paid 1000, her share 400: +600
+        var voided = await RecordAsync(commands, household, home, "Mistake", "2023-04-01", 0, 9000);
+        await commands.VoidExpenseAsync(household, voided, null);
+        await RecordAsync(commands, household, trip, "Old hotel", "2023-05-01", 0, 7000);    // group deleted below
+        await commands.DeleteExpenseGroupAsync(household, trip);
+        await RecordAsync(commands, household, home, "Dinner", "2026-11-02", 500, 500);       // +500, inside the chart
+
+        await using var qs = Store.QuerySession();
+        var insights = await Sut(qs).GetInsightsAsync(household, Ana, Nov, ReportPerspective.Household);
+
+        await Assert.That(insights.Balance[0].Cents).IsEqualTo(600);
+        await Assert.That(insights.Balance[^1].Cents).IsEqualTo(600 + 500);
+    }
 }

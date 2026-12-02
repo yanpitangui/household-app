@@ -45,7 +45,7 @@ public class CategorizeExpensesModel(
     {
         Clusters = await organizer.ListClustersAsync(HouseholdId, Filter());
         Groups = await expenseQueries.ListExpenseGroupsAsync(HouseholdId);
-        UncategorizedCount = await expenseQueries.CountUncategorizedAsync(HouseholdId);
+        UncategorizedCount = await expenseQueries.CountUncategorizedAsync(HouseholdId, Groups.Select(g => g.Id).ToList());
         await LoadCategoriesAsync();
     }
 

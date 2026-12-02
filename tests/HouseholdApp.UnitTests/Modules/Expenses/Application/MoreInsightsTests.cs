@@ -79,11 +79,23 @@ public sealed class MoreInsightsTests
         IReadOnlyList<ReportRow> rows = [Row("2026-10-05", 500, 500, Ana), Row("2026-11-05", 300, 300, Bia)];
         IReadOnlyList<SettlementRow> settlements = [new(new DateOnly(2026, 11, 20), Bia, Ana, 200, false, null, null, false)];
 
-        var points = MoreInsights.Balance(rows, settlements, Month("2026-11"), Ana);
+        var points = MoreInsights.Balance(rows, 0, settlements, Month("2026-11"), Ana);
 
         await Assert.That(points.Count).IsEqualTo(12);
         await Assert.That(points[^2].Cents).IsEqualTo(500);           // October: Bia owes Ana her half
         await Assert.That(points[^1].Cents).IsEqualTo(500 - 300 - 200); // Ana owes Bia's half back, Bia paid 200
+    }
+
+    [Test]
+    public async Task Balance_starts_every_month_from_the_opening_net_of_older_expenses()
+    {
+        IReadOnlyList<ReportRow> rows = [Row("2026-10-05", 500, 500, Ana)];
+
+        var points = MoreInsights.Balance(rows, 700, [], Month("2026-11"), Ana);
+
+        await Assert.That(points[0].Cents).IsEqualTo(700);
+        await Assert.That(points[^1].Cents).IsEqualTo(700 + 500);
+        await Assert.That(MoreInsights.BalanceStart(Month("2026-11"))).IsEqualTo(points[0].Month);
     }
 
     [Test]

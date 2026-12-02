@@ -151,7 +151,7 @@ public sealed class InstallmentPlanQueryTests(PostgresFixture db)
         await InsertTemplateAsync(_groupId, "Internet");
 
         await using var qs = Store.QuerySession();
-        var summary = await Queries(qs).GetUpcomingAsync(_householdId, null, _ana);
+        var summary = (await Queries(qs).GetExpensesIndexAsync(_householdId, _ana)).Upcoming;
 
         await Assert.That(summary.Items.Select(i => i.Description)).IsEquivalentTo(new[] { "Internet" });
         await Assert.That(summary.ViewerShareCents).IsEqualTo(6000L);
@@ -184,8 +184,8 @@ public sealed class InstallmentPlanQueryTests(PostgresFixture db)
         }
 
         await using var qs = Store.QuerySession();
-        var all = await Queries(qs).GetUpcomingAsync(_householdId, null, _ana);
-        var onlyB = await Queries(qs).GetUpcomingAsync(_householdId, groupB, _ana);
+        var all = (await Queries(qs).GetExpensesIndexAsync(_householdId, _ana)).Upcoming;
+        var onlyB = (await Queries(qs).GetGroupPageAsync(_householdId, groupB, _ana))!.Upcoming;
 
         await Assert.That(all.Items.Select(i => i.Description).Order())
             .IsEquivalentTo(new[] { "Internet A", "Internet B", "Plan A", "Plan B" });

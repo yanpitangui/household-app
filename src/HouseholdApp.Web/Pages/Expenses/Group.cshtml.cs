@@ -34,21 +34,23 @@ public class ExpenseGroupModel(
 
     public async Task<IActionResult> OnGetAsync()
     {
+        // The permission check reads Valtuutus's own store, so it runs alongside the expense reads.
+        var canManage = Guard.CanManageAsync(HouseholdId, CurrentUserId);
         var page = await expenseQueries.GetGroupPageAsync(HouseholdId, GroupId, CurrentUserId);
         if (page is null) return NotFound();
 
         Group = page;
-        CanManage = await Guard.CanManageAsync(HouseholdId, CurrentUserId);
+        CanManage = await canManage;
         if (CanManage)
         {
-            var counts = await expenseQueries.GetGroupScheduleCountsAsync(HouseholdId, GroupId);
+            var counts = page.Schedule;
             var parts = new List<string> { Loc["Confirm.DeleteGroup", page.Name].Value };
             if (counts.ActiveRecurring > 0) parts.Add(Loc["Confirm.DeleteGroup.Recurring", counts.ActiveRecurring].Value);
             if (counts.ActivePlans > 0) parts.Add(Loc["Confirm.DeleteGroup.Plans", counts.ActivePlans].Value);
             DeleteConfirm = string.Join(" ", parts);
         }
         Entries = ExpenseTimeline.Merge(page.Expenses, page.Settlements);
-        Upcoming = await expenseQueries.GetUpcomingAsync(HouseholdId, GroupId, CurrentUserId);
+        Upcoming = page.Upcoming;
         return Page();
     }
 

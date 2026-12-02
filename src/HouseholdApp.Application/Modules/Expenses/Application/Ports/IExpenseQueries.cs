@@ -104,6 +104,7 @@ public sealed record ExpensesIndex(ExpensesHome Home, UpcomingSummary Upcoming, 
 public sealed record GroupPage(
     Guid Id, string Name, IReadOnlyList<MemberBalance> Balances,
     IReadOnlyList<ExpenseListItem> Expenses, IReadOnlyList<SettlementListItem> Settlements,
+    UpcomingSummary Upcoming, GroupScheduleCounts Schedule,
     bool HasOlder = false, string? FirstOlderCursor = null, string Icon = GroupIcons.Default);
 
 public sealed record TimelinePage(
@@ -155,8 +156,8 @@ public interface IExpenseQueries
 {
     /// <summary>
     /// The expenses home page: viewer-relative total and per-group balances over non-deleted groups (see
-    /// <see cref="MemberBalance"/>), the Recent timeline, household-wide <see cref="GetUpcomingAsync"/> and
-    /// <see cref="CountUncategorizedAsync"/>, read together in three round trips.
+    /// <see cref="MemberBalance"/>), the Recent timeline, household-wide Upcoming and the uncategorized count, read
+    /// together in three round trips.
     /// </summary>
     Task<ExpensesIndex> GetExpensesIndexAsync(Guid householdId, Guid viewerId, CancellationToken ct = default);
 
@@ -189,8 +190,6 @@ public interface IExpenseQueries
     Task<IReadOnlyList<PlansAndRecurringRow>> ListPlansAndRecurringAsync(
         Guid householdId, CancellationToken ct = default);
 
-    /// <summary>Active recurring expenses and installment plans of one group, for the delete confirmation.</summary>
-    Task<GroupScheduleCounts> GetGroupScheduleCountsAsync(Guid householdId, Guid groupId, CancellationToken ct = default);
 
     /// <summary>Null when the plan is missing, belongs to another household, or its group is deleted.</summary>
     Task<InstallmentPlanPage?> GetInstallmentPlanPageAsync(
@@ -200,10 +199,6 @@ public interface IExpenseQueries
     Task<RecurringExpensePage?> GetRecurringExpensePageAsync(
         Guid householdId, Guid recurringExpenseId, Guid viewerId, CancellationToken ct = default);
 
-    /// <summary>Plan installments and recurring templates due in the next 30 days; one group when <paramref name="groupId"/> is set.</summary>
-    Task<UpcomingSummary> GetUpcomingAsync(
-        Guid householdId, Guid? groupId, Guid viewerId, CancellationToken ct = default);
-
     /// <summary>
     /// The category of the latest non-voided expense with the same description, else with the same
     /// <see cref="DescriptionStem"/>, unless since archived.
@@ -211,6 +206,9 @@ public interface IExpenseQueries
     Task<Guid?> SuggestCategoryAsync(Guid householdId, string description, CancellationToken ct = default);
 
     Task<int> CountUncategorizedAsync(Guid householdId, CancellationToken ct = default);
+
+    /// <summary>The same count, for a caller that already holds the household's live group ids.</summary>
+    Task<int> CountUncategorizedAsync(Guid householdId, IReadOnlyCollection<Guid> liveGroupIds, CancellationToken ct = default);
 }
 
 public sealed record GroupScheduleCounts(int ActiveRecurring, int ActivePlans);

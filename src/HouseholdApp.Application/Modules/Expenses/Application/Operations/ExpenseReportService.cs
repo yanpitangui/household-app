@@ -75,10 +75,12 @@ public sealed class ExpenseReportService(
     {
         var groups = await ActiveGroupsAsync(householdId, ct);
         var today = await householdClock.TodayAsync(householdId, ct);
-        // Balances need the whole history; everything else reads the trend window inside it.
-        var all = await LoadRowsAsync(householdId, groups, DateOnly.MinValue, period.End, ct);
+        // The balance chart starts from the viewer's net before its first month; everything else reads the trend window.
         var (from, _) = ReportBuilder.Window(period);
-        var rows = all.Where(r => r.Date >= from).ToList();
+        var since = DateOnly.FromDayNumber(Math.Min(from.DayNumber, MoreInsights.BalanceStart(period).DayNumber));
+        var sinceRows = await LoadRowsAsync(householdId, groups, since, period.End, ct);
+        var opening = await ReportQueries.ViewerNetBeforeAsync(querySession, householdId, groups.Keys, since, viewerId, ct);
+        var rows = sinceRows.Where(r => r.Date >= from).ToList();
         var counted = rows.Select(r => (Row: r, Cents: ReportBuilder.Amount(r, perspective, viewerId))).Where(x => x.Cents > 0).ToList();
         var inPeriod = counted.Where(x => period.Contains(x.Row.Date)).ToList();
 
@@ -97,7 +99,7 @@ public sealed class ExpenseReportService(
             await RecurringChangesAsync(householdId, groups, period, ct),
             MoreInsights.Tree(inPeriod, "…"),
             flows,
-            MoreInsights.Balance(all, settlements, period, viewerId),
+            MoreInsights.Balance(sinceRows, opening, settlements, period, viewerId),
             MoreInsights.Settlements(settlements, period, viewerId),
             names);
     }

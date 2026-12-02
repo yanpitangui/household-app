@@ -28,6 +28,29 @@ internal static class ReportQueries
         return expenses.Select(ToRow).ToList();
     }
 
+    // Summed in the database so a chart that needs the running balance never loads the household's whole history.
+    public static async Task<long> ViewerNetBeforeAsync(
+        IQuerySession session, Guid householdId, IReadOnlyCollection<Guid> groupIds, DateOnly before, Guid viewerId,
+        CancellationToken ct)
+    {
+        if (groupIds.Count == 0) return 0;
+        var table = session.DocumentStore.Options.Schema.For<ExpenseReadModel>();
+        var sql = $"""
+            SELECT COALESCE(SUM(
+                COALESCE((SELECT SUM((f ->> 'Cents')::bigint) FROM jsonb_array_elements(d.data -> 'FundingSources') f
+                          WHERE (f ->> 'UserId')::uuid = ?), 0)
+              - COALESCE((SELECT SUM((a ->> 'Cents')::bigint) FROM jsonb_array_elements(d.data -> 'Allocations') a
+                          WHERE (a ->> 'UserId')::uuid = ?), 0)), 0)::bigint
+            FROM {table} d
+            WHERE (d.data ->> 'HouseholdId')::uuid = ?
+              AND NOT (d.data ->> 'IsVoided')::boolean
+              AND (d.data ->> 'ExpenseGroupId')::uuid = ANY(?)
+              AND (d.data ->> 'Date')::timestamptz < ?
+            """;
+        var net = await session.QueryAsync<long>(sql, ct, viewerId, viewerId, householdId, groupIds.ToArray(), StartOf(before));
+        return net.Single();
+    }
+
     public static ReportRow ToRow(ExpenseReadModel e) => new(
         e.Id, e.Description, DateOnly.FromDateTime(e.Date.UtcDateTime), e.TotalCents, e.FundingSources, e.Allocations,
         e.ExpenseGroupId, e.CategoryId, CommitmentProjector.KindOf(e.RecurringExpenseId, e.InstallmentPlanId));

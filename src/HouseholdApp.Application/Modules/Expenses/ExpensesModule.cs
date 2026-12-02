@@ -11,6 +11,7 @@ using JasperFx;
 using JasperFx.Events.Projections;
 using Marten;
 using Marten.Events.Projections;
+using Npgsql;
 
 namespace HouseholdApp.Application.Modules.Expenses;
 
@@ -20,7 +21,9 @@ public static class ExpensesModule
     {
         services.AddMarten(opts =>
         {
-            opts.Connection(connectionString);
+            // Marten keeps a pool of its own; a floor of warm connections spares the first expense page after a quiet
+            // spell a fresh connect and a cold Postgres backend.
+            opts.Connection(new NpgsqlConnectionStringBuilder(connectionString) { MinPoolSize = 2 }.ConnectionString);
             opts.DatabaseSchemaName = "expenses";
 
             opts.Events.AddEventType<ExpenseRecorded>();
