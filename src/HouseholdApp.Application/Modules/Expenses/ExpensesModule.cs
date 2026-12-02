@@ -92,7 +92,6 @@ public static class ExpensesModule
         services.AddScoped<IYearReviews, YearReviewService>();
         services.Decorate<IYearReviews, CachingYearReviews>();
         services.AddScoped<IExpenseQueries, ExpenseQueryService>();
-        services.AddScoped<IExpenseHomeSummary, ExpenseHomeSummaryService>();
         services.AddScoped<IActivityFeedQueries, ActivityFeedQueryService>();
         services.AddScoped<IExpenseMemberRemoval, ExpenseMemberRemovalService>();
         services.AddEventHandler<HouseholdMemberRemoved, MemberRemovedExpenseHandler>();

@@ -1360,30 +1360,6 @@
   <data name="Home.Expenses.Owe" xml:space="preserve">
     <value>You owe {0}</value>
   </data>
-  <data name="Home.Month.SoFar" xml:space="preserve">
-    <value>{0} so far</value>
-  </data>
-  <data name="Home.Month.Usual" xml:space="preserve">
-    <value>usual by day {0}: {1}</value>
-  </data>
-  <data name="Home.Month.NoHistory" xml:space="preserve">
-    <value>first month recorded</value>
-  </data>
-  <data name="Home.Month.Top" xml:space="preserve">
-    <value>Top:</value>
-  </data>
-  <data name="Home.Agenda.Title" xml:space="preserve">
-    <value>Next 7 days</value>
-  </data>
-  <data name="Home.Agenda.Today" xml:space="preserve">
-    <value>Today</value>
-  </data>
-  <data name="Home.Agenda.Tomorrow" xml:space="preserve">
-    <value>Tomorrow</value>
-  </data>
-  <data name="Home.Agenda.You" xml:space="preserve">
-    <value>you</value>
-  </data>
   <data name="Expenses.Group.Summary" xml:space="preserve">
     <value>Summary</value>
   </data>

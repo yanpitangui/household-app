@@ -1,4 +1,3 @@
-using HouseholdApp.Application.Modules.Expenses.Application.Ports;
 using HouseholdApp.Application.Modules.Home.Application.Operations;
 using HouseholdApp.Application.Modules.Home.Application.Ports;
 using HouseholdApp.Application.Shared.Time;
@@ -23,8 +22,7 @@ public sealed class CachingHomeDashboardTests
         {
             Calls++;
             return Task.FromResult(new HomeDashboard(
-                clock.Today, Calls, new HomeTasks(0, 0), [], [],
-                new MonthGlance(clock.Today, clock.Today, 0, 0, 0, null, 0, false)));
+                clock.Today, Calls, new HomeTasks(0, 0), []));
         }
     }
 

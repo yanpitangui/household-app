@@ -16,7 +16,7 @@ using NSubstitute;
 namespace HouseholdApp.IntegrationTests.Modules.Expenses;
 
 [ClassDataSource<PostgresFixture>(Shared = SharedType.PerTestSession)]
-public sealed class ExpenseHomeSummaryServiceTests(PostgresFixture db)
+public sealed class ExpenseUpcomingConsistencyTests(PostgresFixture db)
 {
     private static readonly Guid Ana = Guid.NewGuid();
     private static readonly Guid Leo = Guid.NewGuid();
@@ -43,9 +43,6 @@ public sealed class ExpenseHomeSummaryServiceTests(PostgresFixture db)
         _households.GetMembersAsync(_household, Arg.Any<CancellationToken>()).Returns(
             [new HouseholdMemberDto(Ana, "Ana", "Owner", null), new HouseholdMemberDto(Leo, "Leo", "Member", null)]);
     }
-
-    private ExpenseHomeSummaryService Sut(IQuerySession qs) =>
-        new(qs, _users, _households, new FakeHouseholdClock(new FakeTimeProvider(Now)), new FakeTimeProvider(Now));
 
     private ExpenseQueryService Queries(IQuerySession qs) =>
         new(qs, _users, _households, new FakeTimeProvider(Now), new FakeHouseholdClock(new FakeTimeProvider(Now)));
@@ -97,25 +94,9 @@ public sealed class ExpenseHomeSummaryServiceTests(PostgresFixture db)
             await session.SaveChangesAsync();
         }
 
-        // A deleted group drops out of every part of the summary.
+        // A deleted group drops out of the index.
         await using (var session = Store.LightweightSession())
             await Commands(session).DeleteExpenseGroupAsync(_household, trip);
-    }
-
-    [Test]
-    public async Task Upcoming_and_balances_match_what_their_own_pages_show()
-    {
-        await SeedHouseholdAsync();
-
-        await using var qs = Store.QuerySession();
-        var summary = await Sut(qs).GetAsync(_household, Ana);
-        var upcoming = (await Queries(qs).GetExpensesIndexAsync(_household, Ana)).Upcoming;
-        var balances = await Queries(qs).GetBalancesAsync(_household, Ana);
-
-        await Assert.That(summary.Upcoming.Items.Select(i => i.Description).Order()).IsEquivalentTo(new[] { "Internet", "Sofá" });
-        await Assert.That(summary.Balances.Any(b => b.IsFormerMember)).IsTrue();
-        await Assert.That(Json(summary.Upcoming)).IsEqualTo(Json(upcoming));
-        await Assert.That(Json(summary.Balances)).IsEqualTo(Json(balances));
     }
 
     [Test]
@@ -133,29 +114,5 @@ public sealed class ExpenseHomeSummaryServiceTests(PostgresFixture db)
         // Every upcoming item lives in Home, so its group page shows the same strip.
         await Assert.That(Json(group!.Upcoming)).IsEqualTo(Json(index.Upcoming));
         await Assert.That(group.Schedule).IsEqualTo(new GroupScheduleCounts(ActiveRecurring: 1, ActivePlans: 1));
-    }
-
-    [Test]
-    public async Task Month_glance_compares_the_month_so_far_with_earlier_months_on_the_same_day()
-    {
-        await ExpenseTestData.SeedGroupAsync(Store, _household, _home, "Home");
-        await using (var session = Store.LightweightSession())
-        {
-            var commands = Commands(session);
-            await RecordAsync(commands, _home, "Outubro", "2026-10-05", Ana, Bia, 500);        // by day 20 of October
-            await RecordAsync(commands, _home, "Outubro tarde", "2026-10-25", Ana, Bia, 2500); // after day 20, not counted
-            await RecordAsync(commands, _home, "Novembro", "2026-11-03", Ana, Bia, 700);
-            await RecordAsync(commands, _home, "Futura", "2026-11-28", Ana, Bia, 4500);        // ahead of today
-        }
-
-        await using var qs = Store.QuerySession();
-        var glance = (await Sut(qs).GetAsync(_household, Ana)).Month;
-
-        await Assert.That(glance.Month).IsEqualTo(new DateOnly(2026, 11, 1));
-        await Assert.That(glance.SoFarCents).IsEqualTo(1400);
-        await Assert.That(glance.UsualCents).IsEqualTo(1000);
-        await Assert.That(glance.ComparisonMonths).IsEqualTo(1);
-        await Assert.That(glance.TopIsUncategorized).IsTrue();
-        await Assert.That(glance.TopCategoryCents).IsEqualTo(1400);
     }
 }

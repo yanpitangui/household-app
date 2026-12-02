@@ -29,23 +29,12 @@ public static class HomeModule
         services.Invalidates<TaskUncompleted>(e => e.HouseholdId);
         services.Invalidates<TaskDeleted>(e => e.HouseholdId);
 
-        // Recurring and installment sweeps record their expenses through the same events.
+        // The expenses line reads balances; recurring and installment sweeps record their expenses through the same events.
         services.Invalidates<ExpenseRecorded>(e => e.HouseholdId);
         services.Invalidates<ExpenseVoided>(e => e.HouseholdId);
-        services.Invalidates<ExpenseCategorized>(e => e.HouseholdId);
-        services.Invalidates<ExpenseRenamed>(e => e.HouseholdId);
         services.Invalidates<SettlementRecorded>(e => e.HouseholdId);
         services.Invalidates<ExpenseGroupDeleted>(e => e.HouseholdId);
         services.Invalidates<ExpenseGroupRestored>(e => e.HouseholdId);
-        services.Invalidates<RecurringExpenseCreated>(e => e.HouseholdId);
-        services.Invalidates<RecurringExpenseUpdated>(e => e.HouseholdId);
-        services.Invalidates<RecurringExpenseEnded>(e => e.HouseholdId);
-        services.Invalidates<RecurringExpensePaused>(e => e.HouseholdId);
-        services.Invalidates<RecurringExpenseResumed>(e => e.HouseholdId);
-        services.Invalidates<InstallmentPlanCreated>(e => e.HouseholdId);
-        services.Invalidates<InstallmentPlanUpdated>(e => e.HouseholdId);
-        services.Invalidates<InstallmentPlanPaidEarly>(e => e.HouseholdId);
-        services.Invalidates<InstallmentPlanCancelled>(e => e.HouseholdId);
         return services;
     }
 
