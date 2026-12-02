@@ -1492,4 +1492,40 @@
   <data name="Reports.Commitments.FixedVsVariableHint" xml:space="preserve">
     <value>Fixo são despesas recorrentes e parcelas, que se repetem sozinhas. Contas lançadas à mão contam como avulsas. Toque num mês para ver as despesas por tipo.</value>
   </data>
+  <data name="Insights.NewDescription" xml:space="preserve">
+    <value>Novo · {0}×</value>
+  </data>
+  <data name="Insights.Habit.Every" xml:space="preserve">
+    <value>a cada {0} dias</value>
+  </data>
+  <data name="Insights.Habit.Yearly" xml:space="preserve">
+    <value>~{0}/ano</value>
+  </data>
+  <data name="Insights.Habit.LastToday" xml:space="preserve">
+    <value>última hoje</value>
+  </data>
+  <data name="Insights.Habit.LastYesterday" xml:space="preserve">
+    <value>última ontem</value>
+  </data>
+  <data name="Insights.Habit.LastDays" xml:space="preserve">
+    <value>última há {0} dias</value>
+  </data>
+  <data name="Insights.NoSpend" xml:space="preserve">
+    <value>{0} dias sem gastos até agora</value>
+  </data>
+  <data name="Insights.NoSpend.Usual" xml:space="preserve">
+    <value>o usual é {0} até hoje</value>
+  </data>
+  <data name="Insights.Rhythm" xml:space="preserve">
+    <value>Gastos por dia do mês</value>
+  </data>
+  <data name="Insights.Rhythm.Peak" xml:space="preserve">
+    <value>A maior parte dos gastos cai entre os dias {0} e {1} ({2}% do mês).</value>
+  </data>
+  <data name="Insights.Rhythm.Hint" xml:space="preserve">
+    <value>Média de gastos avulsos em cada dia, nos últimos {0} meses completos. Recorrentes e parcelas ficam de fora.</value>
+  </data>
+  <data name="Insights.Rhythm.Day" xml:space="preserve">
+    <value>Dia {0}: {1}</value>
+  </data>
 </root>

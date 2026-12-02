@@ -26,7 +26,8 @@ public sealed record CategorySeriesKey(Guid? CategoryId, bool IsOthers = false);
 public sealed record CategoriesOverTime(
     IReadOnlyList<ReportPeriod> Periods, IReadOnlyList<CategorySeriesKey> Series, IReadOnlyList<IReadOnlyList<long>> Cents);
 
-public sealed record TopDescription(string Key, string Description, int Count, long TotalCents)
+/// <summary>A description of the period; <see cref="Habit"/> is set when its one-off purchases make a habit.</summary>
+public sealed record TopDescription(string Key, string Description, int Count, long TotalCents, Habit? Habit = null)
 {
     public long AverageCents => Count == 0 ? 0 : TotalCents / Count;
 }
@@ -44,7 +45,10 @@ public sealed record InsightsTotals(
     CategoriesOverTime OverTime,
     IReadOnlyList<TopDescription> TopDescriptions,
     IReadOnlyList<DaySpend> Days,
-    IReadOnlyList<WeekdaySpend> Weekdays);
+    IReadOnlyList<WeekdaySpend> Weekdays,
+    IReadOnlyList<NewDescription> NewDescriptions,
+    DayOfMonthSpend? DayOfMonth,
+    NoSpendDays? NoSpend);
 
 /// <summary>Insights over the same rows reports use; pure, so the comparisons are tested without a database.</summary>
 public static class InsightsBuilder
@@ -81,9 +85,12 @@ public static class InsightsBuilder
                 : null,
             Unusual(counted, period, today, historyStart),
             OverTime(counted, period),
-            Top(inPeriod),
+            Top(inPeriod, HabitsBuilder.Habits(counted, period, today)),
             Days(inPeriod, period),
-            Weekdays(inPeriod));
+            Weekdays(inPeriod),
+            HabitsBuilder.NewDescriptions(counted, period, historyStart),
+            HabitsBuilder.DayOfMonth(counted, period, today, historyStart),
+            HabitsBuilder.NoSpend(counted, period, today, historyStart));
     }
 
     private static PaceSeries Pace(
@@ -185,11 +192,13 @@ public static class InsightsBuilder
         return new CategoriesOverTime(periods, series, cents);
     }
 
-    private static IReadOnlyList<TopDescription> Top(List<(ReportRow Row, long Cents)> inPeriod) =>
+    private static IReadOnlyList<TopDescription> Top(
+        List<(ReportRow Row, long Cents)> inPeriod, IReadOnlyDictionary<string, Habit> habits) =>
         inPeriod.GroupBy(x => DescriptionKey.For(x.Row.Description))
             .Where(g => g.Key.Length > 0)
             .Select(g => new TopDescription(
-                g.Key, g.OrderByDescending(x => x.Row.Date).First().Row.Description.Trim(), g.Count(), g.Sum(x => x.Cents)))
+                g.Key, g.OrderByDescending(x => x.Row.Date).First().Row.Description.Trim(), g.Count(), g.Sum(x => x.Cents),
+                habits.GetValueOrDefault(g.Key)))
             .OrderByDescending(t => t.TotalCents).ThenBy(t => t.Key)
             .Take(TopDescriptionCount)
             .ToList();

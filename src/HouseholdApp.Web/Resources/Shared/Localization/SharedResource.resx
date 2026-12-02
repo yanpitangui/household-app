@@ -1492,4 +1492,40 @@
   <data name="Reports.Commitments.FixedVsVariableHint" xml:space="preserve">
     <value>Fixed means recurring expenses and installments, which repeat on their own. Bills typed in by hand count as one-off. Tap a month to see its expenses by type.</value>
   </data>
+  <data name="Insights.NewDescription" xml:space="preserve">
+    <value>New · {0}×</value>
+  </data>
+  <data name="Insights.Habit.Every" xml:space="preserve">
+    <value>every {0} days</value>
+  </data>
+  <data name="Insights.Habit.Yearly" xml:space="preserve">
+    <value>~{0}/yr</value>
+  </data>
+  <data name="Insights.Habit.LastToday" xml:space="preserve">
+    <value>last today</value>
+  </data>
+  <data name="Insights.Habit.LastYesterday" xml:space="preserve">
+    <value>last yesterday</value>
+  </data>
+  <data name="Insights.Habit.LastDays" xml:space="preserve">
+    <value>last {0} days ago</value>
+  </data>
+  <data name="Insights.NoSpend" xml:space="preserve">
+    <value>{0} no-spend days so far</value>
+  </data>
+  <data name="Insights.NoSpend.Usual" xml:space="preserve">
+    <value>usual {0} by today</value>
+  </data>
+  <data name="Insights.Rhythm" xml:space="preserve">
+    <value>Spending by day of the month</value>
+  </data>
+  <data name="Insights.Rhythm.Peak" xml:space="preserve">
+    <value>Most spending falls on days {0}–{1} ({2}% of the month).</value>
+  </data>
+  <data name="Insights.Rhythm.Hint" xml:space="preserve">
+    <value>Average one-off spending on each day, over the last {0} complete months. Recurring bills and installments are left out.</value>
+  </data>
+  <data name="Insights.Rhythm.Day" xml:space="preserve">
+    <value>Day {0}: {1}</value>
+  </data>
 </root>

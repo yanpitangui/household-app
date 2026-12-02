@@ -122,6 +122,7 @@ public class ExpenseReportsTests(PlaywrightFixture pw)
         var top = page.Locator("#insight-top tbody tr").First;
         await Assert.That(await top.InnerTextAsync()).Contains("×2").And.Contains("R$ 75.00");
         await page.Locator("#insight-calendar-title + .report-chart svg").WaitForAsync();
+        await Assert.That(await page.Locator("#insight-no-spend").InnerTextAsync()).Contains("no-spend days so far");
 
         if (Environment.GetEnvironmentVariable("E2E_SCREENSHOT_DIR") is { Length: > 0 } dir)
         {

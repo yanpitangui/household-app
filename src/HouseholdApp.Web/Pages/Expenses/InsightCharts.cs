@@ -72,6 +72,35 @@ public static class InsightCharts
         return new ChartSpec(option, tooltips, MoneyAxis: true);
     }
 
+    /// <summary>Usual one-off spending per day of the month; the peak stretch in the accent color.</summary>
+    public static ChartSpec DayOfMonth(DayOfMonthSpend rhythm, IStringLocalizer l)
+    {
+        var days = Enumerable.Range(1, rhythm.AverageCents.Count).ToList();
+        bool Peak(int day) => day >= rhythm.PeakStart && day <= rhythm.PeakEnd;
+        var option = new
+        {
+            grid = new { left = 8, right = 8, top = 12, bottom = 4, containLabel = true },
+            tooltip = new { trigger = "axis", axisPointer = new { type = "shadow" } },
+            xAxis = new { type = "category", data = days.Select(d => d.ToString(CultureInfo.CurrentCulture)).ToList() },
+            yAxis = new { type = "value" },
+            series = new[]
+            {
+                new
+                {
+                    type = "bar", barMaxWidth = 12,
+                    data = days.Select(d => new
+                    {
+                        value = rhythm.AverageCents[d - 1] / 100m,
+                        itemStyle = new { color = Peak(d) ? Palette[1] : Palette[0], borderRadius = new[] { 3, 3, 0, 0 } },
+                    }).ToList(),
+                },
+            },
+        };
+        return new ChartSpec(option,
+            [days.Select(d => l["Insights.Rhythm.Day", d, ReportCharts.Money(rhythm.AverageCents[d - 1])].Value).ToList()],
+            MoneyAxis: true);
+    }
+
     public static ChartSpec OverTime(
         CategoriesOverTime overTime, IReadOnlyDictionary<Guid, ExpenseCategoryDto> categories, IStringLocalizer l)
     {

@@ -28,7 +28,7 @@
 
 @await Html.PartialAsync("~/Pages/Expenses/_ReportControls.cshtml", Model)
 
-@if (t.Unusual.Count > 0)
+@if (t.Unusual.Count > 0 || t.NewDescriptions.Count > 0)
 {
     <section class="insight-cards" aria-label="@L["Insights.Unusual"]" id="insight-unusual">
         @foreach (var u in t.Unusual)
@@ -49,6 +49,14 @@
                             ReportCharts.Money(u.AverageCents)]
                     }
                 </div>
+            </div>
+        }
+        @foreach (var n in t.NewDescriptions)
+        {
+            <div class="insight-card insight-card-new">
+                <div class="insight-card-title">@n.Description</div>
+                <div class="insight-card-value">@ReportCharts.Money(n.Cents)</div>
+                <div class="insight-card-sub">@L["Insights.NewDescription", n.Count]</div>
             </div>
         }
     </section>
@@ -136,7 +144,18 @@
             <tbody>
                 @foreach (var d in t.TopDescriptions)
                 {
-                    <tr><td>@d.Description</td><td class="num">×@d.Count</td><td class="num">@ReportCharts.Money(d.AverageCents)</td><td class="num"><strong>@ReportCharts.Money(d.TotalCents)</strong></td></tr>
+                    <tr><td>@d.Description
+                        @if (d.Habit is { } h)
+                        {
+                            <div class="insight-habit">
+                                @L["Insights.Habit.Every", h.EveryDays.ToString("0.#", CultureInfo.CurrentCulture)] · @L["Insights.Habit.Yearly", ReportCharts.Money(h.YearlyCents)]
+                                @if (h.DaysAgo is { } ago)
+                                {
+                                    <text> · @(ago == 0 ? L["Insights.Habit.LastToday"] : ago == 1 ? L["Insights.Habit.LastYesterday"] : L["Insights.Habit.LastDays", ago])</text>
+                                }
+                            </div>
+                        }
+                    </td><td class="num">×@d.Count</td><td class="num">@ReportCharts.Money(d.AverageCents)</td><td class="num"><strong>@ReportCharts.Money(d.TotalCents)</strong></td></tr>
                 }
             </tbody>
         </table>
@@ -179,7 +198,24 @@
         <div class="report-chart" style="height:@(InsightCharts.CalendarHeight(Model.Period))px" data-locale="@locale"
              data-chart="@InsightCharts.Calendar(t.Days, Model.Period, L).ToJson()" role="img" aria-label="@L["Insights.Calendar"]"></div>
         <p class="report-hint">@L["Insights.Calendar.Hint"]</p>
+        @if (t.NoSpend is { } free)
+        {
+            <p class="report-hint" id="insight-no-spend">
+                @L["Insights.NoSpend", free.Days]@if (free.UsualDays is { } usual) { <text> · @L["Insights.NoSpend.Usual", usual]</text> }
+            </p>
+        }
     </section>
+
+    @if (t.DayOfMonth is { } rhythm)
+    {
+        <section class="app-card report-card" aria-labelledby="insight-rhythm-title" id="insight-rhythm">
+            <h2 class="report-card-title" id="insight-rhythm-title">@L["Insights.Rhythm"]</h2>
+            <p class="report-hint" style="margin:0 0 6px">@L["Insights.Rhythm.Peak", rhythm.PeakStart, rhythm.PeakEnd, rhythm.PeakShare]</p>
+            <div class="report-chart" style="height:200px" data-locale="@locale"
+                 data-chart="@InsightCharts.DayOfMonth(rhythm, L).ToJson()" role="img" aria-label="@L["Insights.Rhythm"]"></div>
+            <p class="report-hint">@L["Insights.Rhythm.Hint", rhythm.Months]</p>
+        </section>
+    }
 
     <section class="app-card report-card" aria-labelledby="insight-weekday-title">
         <h2 class="report-card-title" id="insight-weekday-title">@L["Insights.Weekday"]</h2>
