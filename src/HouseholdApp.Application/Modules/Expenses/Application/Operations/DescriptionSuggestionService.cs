@@ -75,7 +75,10 @@ internal sealed class DescriptionIndex(IQuerySession querySession, TimeProvider 
 
 internal sealed class CachingDescriptionIndex(IDescriptionIndex inner, IFusionCache cache) : IDescriptionIndex
 {
-    private static readonly FusionCacheEntryOptions EntryOptions = new() { Duration = TimeSpan.FromHours(6) };
+    private static readonly FusionCacheEntryOptions EntryOptions = new()
+    {
+        Duration = TimeSpan.FromHours(6), AllowBackgroundDistributedCacheOperations = true, AllowBackgroundBackplaneOperations = true
+    };
 
     public async Task<IReadOnlyList<StemUsage>> GetAsync(Guid householdId, CancellationToken ct = default) =>
         await cache.GetOrSetAsync<IReadOnlyList<StemUsage>>(

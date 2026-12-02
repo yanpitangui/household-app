@@ -12,7 +12,10 @@ namespace HouseholdApp.Application.Modules.Home.Application.Operations;
 internal sealed class CachingHomeDashboard(IHomeDashboard inner, IFusionCache cache, IHouseholdClock clock) : IHomeDashboard
 {
     // A backstop for writes that publish no event; events clear entries long before it.
-    private static readonly FusionCacheEntryOptions EntryOptions = new() { Duration = TimeSpan.FromMinutes(10) };
+    private static readonly FusionCacheEntryOptions EntryOptions = new()
+    {
+        Duration = TimeSpan.FromMinutes(10), AllowBackgroundDistributedCacheOperations = true, AllowBackgroundBackplaneOperations = true
+    };
 
     public async Task<HomeDashboard> GetAsync(Guid householdId, Guid viewerId, CancellationToken ct = default)
     {

@@ -7,7 +7,10 @@ namespace HouseholdApp.Application.Modules.Recipes.Application.Operations;
 internal sealed class CachingRecipeQueryService(IRecipeQueries inner, IFusionCache cache, TimeProvider time)
     : IRecipeQueries, IRecipeQueriesWithLastModified
 {
-    private static readonly FusionCacheEntryOptions EntryOptions = new() { Duration = TimeSpan.FromDays(1) };
+    private static readonly FusionCacheEntryOptions EntryOptions = new()
+    {
+        Duration = TimeSpan.FromDays(1), AllowBackgroundDistributedCacheOperations = true, AllowBackgroundBackplaneOperations = true
+    };
 
     public async Task<IReadOnlyList<RecipeSummary>> ListAsync(Guid householdId, CancellationToken ct = default) =>
         (await GetOrSetListAsync(householdId, ct)).Value;

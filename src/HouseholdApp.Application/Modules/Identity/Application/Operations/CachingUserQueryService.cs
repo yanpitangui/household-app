@@ -5,7 +5,10 @@ namespace HouseholdApp.Application.Modules.Identity.Application.Operations;
 
 internal sealed class CachingUserQueryService(IUserQuery inner, IFusionCache cache) : IUserQuery
 {
-    private static readonly FusionCacheEntryOptions EntryOptions = new() { Duration = TimeSpan.FromDays(1) };
+    private static readonly FusionCacheEntryOptions EntryOptions = new()
+    {
+        Duration = TimeSpan.FromDays(1), AllowBackgroundDistributedCacheOperations = true, AllowBackgroundBackplaneOperations = true
+    };
 
     public async Task<UserProfile?> GetBySubjectAsync(string subject, CancellationToken ct = default) =>
         await cache.GetOrSetAsync<UserProfile?>(

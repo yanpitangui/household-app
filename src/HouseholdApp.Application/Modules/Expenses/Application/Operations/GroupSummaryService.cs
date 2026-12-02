@@ -27,7 +27,10 @@ internal sealed class GroupSummaryService(IQuerySession querySession) : IGroupSu
 internal sealed class CachingGroupSummaries(IGroupSummaries inner, ZiggyCreatures.Caching.Fusion.IFusionCache cache) : IGroupSummaries
 {
     // A backstop only: every write that changes a summary publishes an event that clears it.
-    private static readonly ZiggyCreatures.Caching.Fusion.FusionCacheEntryOptions EntryOptions = new() { Duration = TimeSpan.FromHours(6) };
+    private static readonly ZiggyCreatures.Caching.Fusion.FusionCacheEntryOptions EntryOptions = new()
+    {
+        Duration = TimeSpan.FromHours(6), AllowBackgroundDistributedCacheOperations = true, AllowBackgroundBackplaneOperations = true
+    };
 
     public async Task<GroupSummary?> GetAsync(Guid householdId, Guid groupId, CancellationToken ct = default) =>
         await cache.GetOrSetAsync<GroupSummary?>(

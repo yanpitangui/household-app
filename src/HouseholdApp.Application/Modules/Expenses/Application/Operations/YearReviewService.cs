@@ -25,7 +25,10 @@ internal sealed class YearReviewService(IQuerySession querySession, IHouseholdCl
 /// </summary>
 internal sealed class CachingYearReviews(IYearReviews inner, IFusionCache cache, IHouseholdClock clock) : IYearReviews
 {
-    private static readonly FusionCacheEntryOptions EntryOptions = new() { Duration = TimeSpan.FromHours(6) };
+    private static readonly FusionCacheEntryOptions EntryOptions = new()
+    {
+        Duration = TimeSpan.FromHours(6), AllowBackgroundDistributedCacheOperations = true, AllowBackgroundBackplaneOperations = true
+    };
 
     public async Task<YearReview> GetAsync(
         Guid householdId, Guid viewerId, int year, ReportPerspective perspective, CancellationToken ct = default)

@@ -5,7 +5,10 @@ namespace HouseholdApp.Application.Modules.Catalog.Application.Operations;
 
 internal sealed class CachingCatalogQueryService(ICatalogQueries inner, IFusionCache cache) : ICatalogQueries
 {
-    private static readonly FusionCacheEntryOptions EntryOptions = new() { Duration = TimeSpan.FromDays(1) };
+    private static readonly FusionCacheEntryOptions EntryOptions = new()
+    {
+        Duration = TimeSpan.FromDays(1), AllowBackgroundDistributedCacheOperations = true, AllowBackgroundBackplaneOperations = true
+    };
 
     public Task<IReadOnlyList<CatalogItemSuggestion>> SuggestAsync(Guid householdId, string query, string language, CancellationToken ct = default)
         => inner.SuggestAsync(householdId, query, language, ct);

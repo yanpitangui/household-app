@@ -7,7 +7,10 @@ namespace HouseholdApp.Application.Modules.Households.Application.Operations;
 internal sealed class CachingHouseholdQueryService(IHouseholdQueries inner, IFusionCache cache, TimeProvider time)
     : IHouseholdQueries, IHouseholdQueriesWithLastModified
 {
-    private static readonly FusionCacheEntryOptions EntryOptions = new() { Duration = TimeSpan.FromDays(1) };
+    private static readonly FusionCacheEntryOptions EntryOptions = new()
+    {
+        Duration = TimeSpan.FromDays(1), AllowBackgroundDistributedCacheOperations = true, AllowBackgroundBackplaneOperations = true
+    };
 
     public async Task<IReadOnlyList<HouseholdSummary>> ListForUserAsync(Guid userId, CancellationToken ct = default) =>
         (await GetOrSetListForUserAsync(userId, ct)).Value;
